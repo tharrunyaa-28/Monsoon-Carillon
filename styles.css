@@ -1024,6 +1024,49 @@ kbd {
   }
 }
 
+@media (max-height: 500px) {
+  .panel-backdrop {
+    place-items: start center;
+    padding: 10px 12px;
+  }
+
+  .dialog-card {
+    padding: 18px 22px;
+  }
+
+  .dialog-card .eyebrow {
+    margin-bottom: 9px;
+  }
+
+  .dialog-card h2 {
+    font-size: clamp(26px, 4vw, 32px);
+  }
+
+  .dialog-intro {
+    margin-bottom: 12px;
+  }
+
+  .dialog-card--pause .pause-actions {
+    gap: 4px;
+  }
+
+  .dialog-card--pause .menu-button {
+    min-height: 38px;
+  }
+
+  .dialog-card--pause .pause-shortcut {
+    margin-top: 10px;
+  }
+
+  .level-list {
+    max-height: min(42vh, 190px);
+  }
+
+  .dialog-card--settings {
+    max-height: calc(100svh - 20px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

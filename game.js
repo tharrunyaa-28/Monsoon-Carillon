@@ -1969,13 +1969,13 @@ function showPanel(panelId, trigger) {
   const panel = document.getElementById(panelId);
   panel.hidden = false;
   panel.returnFocus = trigger;
-  panel.querySelector(".dialog-close").focus();
+  panel.querySelector(".dialog-close").focus({ preventScroll: true });
 }
 
 function closePanel(panel) {
   panel.hidden = true;
   const trigger = panel.returnFocus;
-  if (trigger) trigger.focus();
+  if (trigger) trigger.focus({ preventScroll: true });
 }
 
 function pauseGame() {
@@ -1991,7 +1991,7 @@ function pauseGame() {
   document.getElementById("pause-button").setAttribute("aria-pressed", "true");
   document.getElementById("pause-button").setAttribute("aria-label", "Resume game");
   pauseScreen.hidden = false;
-  document.getElementById("resume-button").focus();
+  document.getElementById("resume-button").focus({ preventScroll: true });
 }
 
 function resumeGame() {
@@ -2002,7 +2002,7 @@ function resumeGame() {
   pauseScreen.hidden = true;
   document.getElementById("pause-button").setAttribute("aria-pressed", "false");
   document.getElementById("pause-button").setAttribute("aria-label", "Pause game");
-  document.getElementById("pause-button").focus();
+  document.getElementById("pause-button").focus({ preventScroll: true });
 }
 
 function openLevelSelectionFromGame() {
@@ -2017,6 +2017,7 @@ function openLevelSelectionFromGame() {
   completionScreen.hidden = true;
   gameScreen.hidden = true;
   menuScreen.hidden = false;
+  window.scrollTo(0, 0);
   showPanel("levels-panel", document.getElementById("play-button"));
 }
 
@@ -2091,6 +2092,7 @@ function startGame() {
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   isPlaying = true;
+  window.scrollTo(0, 0);
   canvas.focus({ preventScroll: true });
 }
 
@@ -2137,7 +2139,7 @@ function finishLevel() {
   completionScreen.classList.remove("is-failure");
   completionScreen.classList.add("is-victory");
   completionScreen.hidden = false;
-  document.getElementById("completion-replay").focus();
+  document.getElementById("completion-replay").focus({ preventScroll: true });
 }
 
 function drawGrandVictory() {
@@ -2210,7 +2212,7 @@ function updateGrandVictory(deltaTime) {
   completionScreen.classList.remove("is-failure");
   completionScreen.classList.add("is-victory");
   completionScreen.hidden = false;
-  document.getElementById("completion-replay").focus();
+  document.getElementById("completion-replay").focus({ preventScroll: true });
 }
 
 function failFloodLevel() {
@@ -2246,7 +2248,7 @@ function failFloodLevel() {
   completionScreen.classList.remove("is-victory");
   completionScreen.classList.add("is-failure");
   completionScreen.hidden = false;
-  document.getElementById("completion-replay").focus();
+  document.getElementById("completion-replay").focus({ preventScroll: true });
 }
 
 function updateSoundControls() {
@@ -2403,7 +2405,8 @@ document.getElementById("back-button").addEventListener("click", () => {
   keys.clear();
   gameScreen.hidden = true;
   menuScreen.hidden = false;
-  document.getElementById("play-button").focus();
+  window.scrollTo(0, 0);
+  document.getElementById("play-button").focus({ preventScroll: true });
 });
 
 document.querySelectorAll("[data-panel]").forEach((button) => {
