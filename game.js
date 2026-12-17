@@ -2,6 +2,17 @@
 
 const canvas = document.getElementById("game-canvas");
 const context = canvas.getContext("2d");
+const menuScreen = document.getElementById("menu-screen");
+const gameScreen = document.getElementById("game-screen");
+const audioNotice = document.getElementById("audio-notice");
+const soundButtons = [
+  document.getElementById("sound-toggle"),
+  document.getElementById("game-sound-toggle"),
+];
+const soundState = document.getElementById("sound-state");
+const gameSoundState = document.querySelector(".game-sound-state");
+const soundSwitch = document.querySelector(".sound-switch");
+const motionSwitch = document.querySelector(".motion-switch");
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
@@ -19,10 +30,16 @@ const pointer = {
 const player = {
   x: VIEW_WIDTH / 2,
   y: VIEW_HEIGHT / 2,
-  radius: 20,
+  radius: 17,
   speed: 260,
-  color: "#38bdf8",
+  color: "#d1b677",
 };
+
+let isPlaying = false;
+let selectedLevel = "THE WOODLAND EDGE";
+let soundEnabled = false;
+let audioContext;
+let rainGain;
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
@@ -67,20 +84,28 @@ function updatePlayer(deltaTime) {
 }
 
 function drawBackground() {
-  context.fillStyle = "#111827";
+  const gradient = context.createLinearGradient(0, 0, 0, VIEW_HEIGHT);
+  gradient.addColorStop(0, "#526b57");
+  gradient.addColorStop(0.52, "#304a38");
+  gradient.addColorStop(1, "#1a3025");
+  context.fillStyle = gradient;
   context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
-  context.strokeStyle = "rgba(148, 163, 184, 0.12)";
-  context.lineWidth = 1;
+  const clearing = context.createRadialGradient(490, 255, 25, 490, 255, 400);
+  clearing.addColorStop(0, "rgba(183, 177, 130, 0.20)");
+  clearing.addColorStop(1, "rgba(183, 177, 130, 0)");
+  context.fillStyle = clearing;
+  context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
-  for (let x = 0; x <= VIEW_WIDTH; x += 40) {
+  context.strokeStyle = "rgba(224, 222, 190, 0.07)";
+  context.lineWidth = 1;
+  for (let x = 0; x <= VIEW_WIDTH; x += 48) {
     context.beginPath();
     context.moveTo(x, 0);
     context.lineTo(x, VIEW_HEIGHT);
     context.stroke();
   }
-
-  for (let y = 0; y <= VIEW_HEIGHT; y += 40) {
+  for (let y = 0; y <= VIEW_HEIGHT; y += 48) {
     context.beginPath();
     context.moveTo(0, y);
     context.lineTo(VIEW_WIDTH, y);
@@ -89,6 +114,11 @@ function drawBackground() {
 }
 
 function drawPlayer() {
+  context.beginPath();
+  context.arc(player.x, player.y, player.radius + 9, 0, Math.PI * 2);
+  context.fillStyle = "rgba(209, 182, 119, 0.13)";
+  context.fill();
+
   context.beginPath();
   context.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
   context.fillStyle = player.color;
@@ -102,7 +132,7 @@ function drawPlayer() {
     0,
     Math.PI * 2,
   );
-  context.fillStyle = "rgba(255, 255, 255, 0.65)";
+  context.fillStyle = "rgba(255, 249, 226, 0.75)";
   context.fill();
 }
 
@@ -111,24 +141,154 @@ function render() {
   drawPlayer();
 }
 
-let previousTime = 0;
-
-function gameLoop(currentTime) {
-  const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.1);
-  previousTime = currentTime;
-
-  updatePlayer(deltaTime);
-  render();
-  requestAnimationFrame(gameLoop);
+function showPanel(panelId, trigger) {
+  const panel = document.getElementById(panelId);
+  panel.hidden = false;
+  panel.returnFocus = trigger;
+  panel.querySelector(".dialog-close").focus();
 }
 
+function closePanel(panel) {
+  panel.hidden = true;
+  const trigger = panel.returnFocus;
+  if (trigger) trigger.focus();
+}
+
+function startGame() {
+  document.getElementById("game-level").textContent = selectedLevel;
+  menuScreen.hidden = true;
+  gameScreen.hidden = false;
+  isPlaying = true;
+  canvas.focus({ preventScroll: true });
+}
+
+function updateSoundControls() {
+  const stateLabel = soundEnabled ? "on" : "off";
+  soundState.textContent = stateLabel;
+  gameSoundState.textContent = stateLabel;
+  soundSwitch.setAttribute("aria-checked", String(soundEnabled));
+  soundButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(soundEnabled));
+  });
+}
+
+function createRainSound() {
+  audioContext = new window.AudioContext();
+  const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+  const channel = buffer.getChannelData(0);
+  for (let index = 0; index < channel.length; index += 1) {
+    channel[index] = (Math.random() * 2 - 1) * 0.45;
+  }
+
+  const source = audioContext.createBufferSource();
+  const highPass = audioContext.createBiquadFilter();
+  const lowPass = audioContext.createBiquadFilter();
+  rainGain = audioContext.createGain();
+  source.buffer = buffer;
+  source.loop = true;
+  highPass.type = "highpass";
+  highPass.frequency.value = 650;
+  lowPass.type = "lowpass";
+  lowPass.frequency.value = 5800;
+  rainGain.gain.value = 0.0001;
+  source.connect(highPass);
+  highPass.connect(lowPass);
+  lowPass.connect(rainGain);
+  rainGain.connect(audioContext.destination);
+  source.start();
+}
+
+async function setSoundEnabled(enabled) {
+  audioNotice.textContent = "";
+  if (!enabled) {
+    soundEnabled = false;
+    if (rainGain && audioContext) {
+      rainGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
+    }
+    updateSoundControls();
+    return;
+  }
+
+  if (!window.AudioContext) {
+    audioNotice.textContent = "Rain sounds are not supported in this browser.";
+    return;
+  }
+
+  try {
+    if (!audioContext) createRainSound();
+    if (audioContext.state === "suspended") await audioContext.resume();
+    rainGain.gain.setTargetAtTime(0.035, audioContext.currentTime, 0.2);
+    soundEnabled = true;
+    updateSoundControls();
+  } catch (error) {
+    soundEnabled = false;
+    updateSoundControls();
+    audioNotice.textContent = "Rain sounds could not be started. Please check your browser audio settings.";
+    console.error("Unable to start rain ambience.", error);
+  }
+}
+
+soundButtons.forEach((button) => {
+  button.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+});
+
+soundSwitch.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+
+document.getElementById("play-button").addEventListener("click", startGame);
+document.getElementById("back-button").addEventListener("click", () => {
+  isPlaying = false;
+  pointer.active = false;
+  keys.clear();
+  gameScreen.hidden = true;
+  menuScreen.hidden = false;
+  document.getElementById("play-button").focus();
+});
+
+document.querySelectorAll("[data-panel]").forEach((button) => {
+  button.addEventListener("click", () => showPanel(button.dataset.panel, button));
+});
+
+document.querySelectorAll(".panel-backdrop").forEach((panel) => {
+  panel.addEventListener("click", (event) => {
+    if (event.target === panel || event.target.closest(".dialog-close")) {
+      closePanel(panel);
+    }
+  });
+});
+
+document.querySelectorAll(".level-card").forEach((button) => {
+  button.addEventListener("click", () => {
+    selectedLevel = button.dataset.level;
+    document.querySelectorAll(".level-card").forEach((card) => {
+      card.classList.toggle("is-selected", card === button);
+    });
+    closePanel(document.getElementById("levels-panel"));
+  });
+});
+
+motionSwitch.addEventListener("click", () => {
+  const reduceMotion = motionSwitch.getAttribute("aria-checked") !== "true";
+  motionSwitch.setAttribute("aria-checked", String(reduceMotion));
+  document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+});
+
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+motionSwitch.setAttribute("aria-checked", String(prefersReducedMotion));
+document.documentElement.classList.toggle("reduce-motion", prefersReducedMotion);
+updateSoundControls();
+
 window.addEventListener("keydown", (event) => {
+  if (event.code === "Escape") {
+    const openPanel = document.querySelector(".panel-backdrop:not([hidden])");
+    if (openPanel) closePanel(openPanel);
+  }
   if (
-    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.code)
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.code) &&
+    isPlaying
   ) {
     event.preventDefault();
   }
-  keys.add(event.code);
+  if (isPlaying) keys.add(event.code);
 });
 
 window.addEventListener("keyup", (event) => {
@@ -160,5 +320,18 @@ canvas.addEventListener("pointerup", (event) => {
 canvas.addEventListener("pointercancel", () => {
   pointer.active = false;
 });
+
+let previousTime = 0;
+
+function gameLoop(currentTime) {
+  const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.1);
+  previousTime = currentTime;
+
+  if (isPlaying) {
+    updatePlayer(deltaTime);
+    render();
+  }
+  requestAnimationFrame(gameLoop);
+}
 
 requestAnimationFrame(gameLoop);

@@ -3,23 +3,167 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111827" />
+    <meta name="theme-color" content="#12251d" />
+    <meta
+      name="description"
+      content="Wander through a quiet forest in Monsoon Carillon."
+    />
     <title>Monsoon Carillon</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="game-shell">
-      <header class="game-header">
-        <h1>Monsoon Carillon</h1>
-        <p>Move with the arrow keys, WASD, or pointer</p>
-      </header>
+    <div class="landscape" aria-hidden="true">
+      <div class="landscape__mist"></div>
+      <div class="landscape__ridge landscape__ridge--far"></div>
+      <div class="landscape__ridge landscape__ridge--near"></div>
+      <div class="landscape__trees landscape__trees--left"></div>
+      <div class="landscape__trees landscape__trees--right"></div>
+      <div class="rain"></div>
+      <div class="landscape__shade"></div>
+    </div>
 
-      <section class="canvas-wrap" aria-label="Game area">
-        <canvas id="game-canvas">
-          Your browser does not support HTML5 Canvas.
-        </canvas>
+    <main class="app-shell">
+      <section class="menu-screen" id="menu-screen" aria-labelledby="game-title">
+        <header class="topbar">
+          <a class="wordmark" href="#" aria-label="Monsoon Carillon home">
+            <span class="wordmark__icon" aria-hidden="true">✳</span>
+            <span>FIELD NOTES <span class="wordmark__separator">/</span> 01</span>
+          </a>
+          <span class="topbar__caption">A quiet little journey</span>
+        </header>
+
+        <div class="menu-content">
+          <p class="eyebrow"><span class="eyebrow__line"></span> AFTER THE RAIN</p>
+          <h1 id="game-title">Monsoon<br /><span>Carillon</span></h1>
+          <p class="menu-subtitle">A wandering through the green hush.</p>
+          <p class="menu-description">
+            Follow the rain-washed paths, listen to the forest breathe, and find
+            your own unhurried way.
+          </p>
+
+          <nav class="main-menu" aria-label="Main menu">
+            <button class="menu-button menu-button--primary" id="play-button">
+              <span class="menu-button__icon" aria-hidden="true">▶</span>
+              <span>Play game</span>
+              <span class="menu-button__arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-button" data-panel="levels-panel">
+              <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">⌖</span>
+              <span>Level selection</span>
+              <span class="menu-button__arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-button" data-panel="help-panel">
+              <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">?</span>
+              <span>How to play</span>
+              <span class="menu-button__arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-button" data-panel="settings-panel">
+              <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">⚙</span>
+              <span>Settings</span>
+              <span class="menu-button__arrow" aria-hidden="true">↗</span>
+            </button>
+          </nav>
+
+          <div class="menu-footer">
+            <button
+              class="sound-toggle"
+              id="sound-toggle"
+              type="button"
+              aria-pressed="false"
+            >
+              <span class="sound-toggle__icon" aria-hidden="true">♫</span>
+              <span>Sound <span id="sound-state">off</span></span>
+            </button>
+            <span class="menu-footer__note">BEST EXPERIENCED SLOWLY</span>
+          </div>
+        </div>
+        <div class="scene-note" aria-hidden="true">
+          <span>01 — THE WOODLAND EDGE</span>
+          <span class="scene-note__rule"></span>
+          <span>WESTERN GHATS · 5:42 AM</span>
+        </div>
+      </section>
+
+      <section class="game-screen" id="game-screen" aria-label="Game" hidden>
+        <header class="game-toolbar">
+          <button class="back-button" id="back-button" type="button">
+            <span aria-hidden="true">←</span> Main menu
+          </button>
+          <p class="game-toolbar__level" id="game-level">THE WOODLAND EDGE</p>
+          <button class="sound-toggle sound-toggle--game" id="game-sound-toggle" type="button" aria-pressed="false">
+            <span class="sound-toggle__icon" aria-hidden="true">♫</span>
+            <span>Sound <span class="game-sound-state">off</span></span>
+          </button>
+        </header>
+        <section class="canvas-wrap" aria-label="Game area">
+          <canvas id="game-canvas" tabindex="0" aria-label="Wander around the forest clearing">
+            Your browser does not support HTML5 Canvas.
+          </canvas>
+        </section>
+        <p class="game-hint">WASD or arrow keys to wander <span>·</span> click or tap to follow</p>
       </section>
     </main>
+
+    <section class="panel-backdrop" id="levels-panel" aria-labelledby="levels-title" hidden>
+      <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+        <button class="dialog-close" type="button" aria-label="Close">×</button>
+        <p class="eyebrow"><span class="eyebrow__line"></span> CHOOSE YOUR PATH</p>
+        <h2 id="levels-title">A place to begin.</h2>
+        <p class="dialog-intro">Each path has its own kind of quiet.</p>
+        <div class="level-list">
+          <button class="level-card is-selected" data-level="THE WOODLAND EDGE">
+            <span class="level-card__number">01</span>
+            <span class="level-card__copy"><strong>The Woodland Edge</strong><small>Fern-soft trails beneath the canopy</small></span>
+            <span class="level-card__mark" aria-hidden="true">↗</span>
+          </button>
+          <button class="level-card" data-level="THE STONE BRIDGE">
+            <span class="level-card__number">02</span>
+            <span class="level-card__copy"><strong>The Stone Bridge</strong><small>A gentle crossing over rainwater</small></span>
+            <span class="level-card__mark" aria-hidden="true">↗</span>
+          </button>
+          <button class="level-card" data-level="THE LANTERN GROVE">
+            <span class="level-card__number">03</span>
+            <span class="level-card__copy"><strong>The Lantern Grove</strong><small>Old trees in the last of the mist</small></span>
+            <span class="level-card__mark" aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-backdrop" id="help-panel" aria-labelledby="help-title" hidden>
+      <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <button class="dialog-close" type="button" aria-label="Close">×</button>
+        <p class="eyebrow"><span class="eyebrow__line"></span> A SMALL GUIDE</p>
+        <h2 id="help-title">Take your time.</h2>
+        <p class="dialog-intro">There is nowhere you need to be.</p>
+        <div class="guide-list">
+          <p><span>01</span><strong>Wander</strong> with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys.</p>
+          <p><span>02</span><strong>Follow</strong> a path by clicking or tapping anywhere in the clearing.</p>
+          <p><span>03</span><strong>Listen</strong> to the rain with sound on, or keep the forest quiet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-backdrop" id="settings-panel" aria-labelledby="settings-title" hidden>
+      <div class="dialog-card dialog-card--settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <button class="dialog-close" type="button" aria-label="Close">×</button>
+        <p class="eyebrow"><span class="eyebrow__line"></span> YOUR SURROUNDINGS</p>
+        <h2 id="settings-title">Make yourself at home.</h2>
+        <div class="setting-row">
+          <span><strong>Rain sounds</strong><small>A soft wash of rainfall</small></span>
+          <button class="switch sound-switch" type="button" role="switch" aria-checked="false" aria-label="Rain sounds">
+            <span></span>
+          </button>
+        </div>
+        <div class="setting-row">
+          <span><strong>Reduce motion</strong><small>Keep the scenery still</small></span>
+          <button class="switch motion-switch" type="button" role="switch" aria-checked="false" aria-label="Reduce motion">
+            <span></span>
+          </button>
+        </div>
+        <p class="audio-notice" id="audio-notice" role="status" aria-live="polite"></p>
+      </div>
+    </section>
 
     <script src="game.js"></script>
   </body>
