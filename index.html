@@ -69,6 +69,7 @@
               class="sound-toggle"
               id="sound-toggle"
               type="button"
+              aria-label="Turn game sounds on"
               aria-pressed="false"
             >
               <span class="sound-toggle__icon" aria-hidden="true">♫</span>
@@ -97,7 +98,7 @@
             <button class="toolbar-action toolbar-action--pause" id="pause-button" type="button" aria-label="Pause game" aria-pressed="false">
               <span aria-hidden="true">Ⅱ</span><span class="toolbar-action__label">Pause</span>
             </button>
-            <button class="sound-toggle sound-toggle--game" id="game-sound-toggle" type="button" aria-pressed="false">
+            <button class="sound-toggle sound-toggle--game" id="game-sound-toggle" type="button" aria-label="Turn game sounds on" aria-pressed="false">
               <span class="sound-toggle__icon" aria-hidden="true">♫</span>
               <span>Sound <span class="game-sound-state">off</span></span>
             </button>
@@ -246,7 +247,7 @@
           <p><span>02</span><strong>Follow</strong> a path by clicking or tapping a spot in the landscape.</p>
           <p><span>03</span><strong>Build</strong> each chord by playing the highlighted notes in order. A wrong note resets it; a complete chord opens its gate and activates the next ring.</p>
           <p><span>04</span><strong>Ring</strong> a nearby bell with <kbd>E</kbd>, or click a bell directly.</p>
-          <p><span>05</span><strong>Listen</strong> to tuned bell tones and rain with sound on.</p>
+          <p><span>05</span><strong>Listen</strong> to tuned bells, rain, and flowing water with sound on.</p>
         </div>
       </div>
     </section>
@@ -257,8 +258,33 @@
         <p class="eyebrow"><span class="eyebrow__line"></span> YOUR SURROUNDINGS</p>
         <h2 id="settings-title">Make yourself at home.</h2>
         <div class="setting-row">
-          <span><strong>Rain &amp; bell sounds</strong><small>Rain ambience and tuned bell tones</small></span>
-          <button class="switch sound-switch" type="button" role="switch" aria-checked="false" aria-label="Rain sounds">
+          <span><strong>All game sounds</strong><small>Master switch for the whole soundscape</small></span>
+          <button class="switch sound-switch" type="button" role="switch" aria-checked="false" aria-label="All game sounds">
+            <span></span>
+          </button>
+        </div>
+        <div class="setting-row setting-row--range">
+          <label for="master-volume"><strong>Master volume</strong><small>Adjust every sound together</small></label>
+          <div class="volume-control">
+            <input id="master-volume" type="range" min="0" max="100" value="65" aria-label="Master volume" />
+            <output id="master-volume-value" for="master-volume">65%</output>
+          </div>
+        </div>
+        <div class="setting-row setting-row--compact">
+          <span><strong>Bell tones</strong><small>Warm, tuned carillon notes</small></span>
+          <button class="switch bell-sound-switch" type="button" role="switch" aria-checked="true" aria-label="Bell tones">
+            <span></span>
+          </button>
+        </div>
+        <div class="setting-row setting-row--compact">
+          <span><strong>Monsoon ambience</strong><small>Soft rain over the valley</small></span>
+          <button class="switch rain-sound-switch" type="button" role="switch" aria-checked="true" aria-label="Monsoon ambience">
+            <span></span>
+          </button>
+        </div>
+        <div class="setting-row setting-row--compact">
+          <span><strong>Flowing water</strong><small>Streams and terrace channels</small></span>
+          <button class="switch water-sound-switch" type="button" role="switch" aria-checked="true" aria-label="Flowing water sounds">
             <span></span>
           </button>
         </div>

@@ -17,6 +17,11 @@ const FINAL_LEVEL = "THE MONSOON CROWN";
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
+const bellSoundSwitch = document.querySelector(".bell-sound-switch");
+const rainSoundSwitch = document.querySelector(".rain-sound-switch");
+const waterSoundSwitch = document.querySelector(".water-sound-switch");
+const masterVolume = document.getElementById("master-volume");
+const masterVolumeValue = document.getElementById("master-volume-value");
 const motionSwitch = document.querySelector(".motion-switch");
 
 const VIEW_WIDTH = 960;
@@ -126,15 +131,15 @@ const hardCarillonRacks = [
   { id: "upper", label: "UPPER RING", beamX: 612, beamWidth: 208, floorY: 435, gearX: 716, gearY: 390 },
 ];
 const acousticGates = [
-  { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
-  { x: 550, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
-  { x: 855, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
+  { x: 550, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
+  { x: 855, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
 ];
 const finalGates = [
-  { x: 235, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
-  { x: 460, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
-  { x: 685, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
-  { x: 910, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 235, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
+  { x: 460, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
+  { x: 685, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
+  { x: 910, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0, flashTime: 0 },
 ];
 const FLOOD_START_LEVEL = 535;
 const FLOOD_OVERFLOW_LEVEL = 350;
@@ -176,9 +181,16 @@ const player = {
 let isPlaying = false;
 let selectedLevel = TUTORIAL_LEVEL;
 let soundEnabled = false;
+let bellSoundEnabled = true;
+let rainSoundEnabled = true;
+let waterSoundEnabled = true;
+let masterVolumeLevel = 0.65;
 let audioContext;
 let rainGain;
+let waterGain;
 let sceneTime = 0;
+const sceneParticles = [];
+const MAX_SCENE_PARTICLES = 180;
 let bellFeedback = "";
 let bellFeedbackTime = 0;
 let hoveredBell = null;
@@ -221,6 +233,73 @@ const stormDrops = Array.from({ length: 360 }, (_, index) => ({
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
+}
+
+function spawnSceneParticles(x, y, count, colors, maximumSpeed = 82) {
+  if (document.documentElement.classList.contains("reduce-motion")) return;
+
+  for (let index = 0; index < count; index += 1) {
+    const angle = Math.PI + Math.random() * Math.PI;
+    const speed = 24 + Math.random() * maximumSpeed;
+    const lifetime = 0.55 + Math.random() * 0.65;
+    sceneParticles.push({
+      x: x + (Math.random() - 0.5) * 18,
+      y: y + (Math.random() - 0.5) * 12,
+      velocityX: Math.cos(angle) * speed,
+      velocityY: Math.sin(angle) * speed,
+      gravity: 42 + Math.random() * 28,
+      life: lifetime,
+      lifetime,
+      size: 1.2 + Math.random() * 2.4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    });
+  }
+
+  if (sceneParticles.length > MAX_SCENE_PARTICLES) {
+    sceneParticles.splice(0, sceneParticles.length - MAX_SCENE_PARTICLES);
+  }
+}
+
+function updateSceneParticles(deltaTime) {
+  if (document.documentElement.classList.contains("reduce-motion")) {
+    sceneParticles.length = 0;
+    return;
+  }
+
+  for (let index = sceneParticles.length - 1; index >= 0; index -= 1) {
+    const particle = sceneParticles[index];
+    particle.life -= deltaTime;
+    if (particle.life <= 0) {
+      sceneParticles.splice(index, 1);
+      continue;
+    }
+
+    particle.x += particle.velocityX * deltaTime;
+    particle.y += particle.velocityY * deltaTime;
+    particle.velocityY += particle.gravity * deltaTime;
+    particle.velocityX *= Math.exp(-1.35 * deltaTime);
+  }
+}
+
+function drawSceneParticles() {
+  if (sceneParticles.length === 0) return;
+
+  context.save();
+  for (const particle of sceneParticles) {
+    const opacity = clamp(particle.life / particle.lifetime, 0, 1);
+    context.globalAlpha = opacity;
+    context.fillStyle = particle.color;
+    context.beginPath();
+    context.arc(
+      particle.x,
+      particle.y,
+      particle.size * (0.55 + opacity * 0.45),
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+  context.restore();
 }
 
 function getLevelBells() {
@@ -380,10 +459,9 @@ function getBellAtPoint(point) {
 }
 
 function playBellTone(frequency, volume = 1) {
-  if (!soundEnabled || !window.AudioContext) return;
+  if (!soundEnabled || !bellSoundEnabled || masterVolumeLevel <= 0 || !audioContext) return;
 
   try {
-    if (!audioContext) audioContext = new window.AudioContext();
     if (audioContext.state === "suspended") {
       audioContext.resume().catch((error) => {
         console.error("Unable to resume audio for the bell.", error);
@@ -393,29 +471,42 @@ function playBellTone(frequency, volume = 1) {
     const now = audioContext.currentTime;
     const fundamental = audioContext.createOscillator();
     const overtone = audioContext.createOscillator();
+    const shimmer = audioContext.createOscillator();
     const fundamentalGain = audioContext.createGain();
     const overtoneGain = audioContext.createGain();
+    const shimmerGain = audioContext.createGain();
+    const level = volume * masterVolumeLevel;
 
     fundamental.type = "sine";
     fundamental.frequency.setValueAtTime(frequency, now);
     fundamentalGain.gain.setValueAtTime(0.0001, now);
-    fundamentalGain.gain.exponentialRampToValueAtTime(0.13 * volume, now + 0.015);
+    fundamentalGain.gain.exponentialRampToValueAtTime(0.13 * level, now + 0.015);
     fundamentalGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
 
     overtone.type = "sine";
     overtone.frequency.setValueAtTime(frequency * 2.76, now);
     overtoneGain.gain.setValueAtTime(0.0001, now);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.035 * volume, now + 0.012);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.035 * level, now + 0.012);
     overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+
+    shimmer.type = "triangle";
+    shimmer.frequency.setValueAtTime(frequency * 5.42, now);
+    shimmerGain.gain.setValueAtTime(0.0001, now);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.009 * level, now + 0.01);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
 
     fundamental.connect(fundamentalGain);
     overtone.connect(overtoneGain);
+    shimmer.connect(shimmerGain);
     fundamentalGain.connect(audioContext.destination);
     overtoneGain.connect(audioContext.destination);
+    shimmerGain.connect(audioContext.destination);
     fundamental.start(now);
     overtone.start(now);
+    shimmer.start(now);
     fundamental.stop(now + 1.85);
     overtone.stop(now + 0.95);
+    shimmer.stop(now + 0.47);
   } catch (error) {
     console.error("Unable to play the terrace bell.", error);
   }
@@ -441,6 +532,7 @@ function redirectFloodwater() {
     floodState.stabilized = true;
     floodState.riseRate = 0;
   }
+  refreshAmbientGains();
 }
 
 function registerPuzzleStrike(bell) {
@@ -466,7 +558,16 @@ function registerPuzzleStrike(bell) {
   puzzleStatusTime = 1.5;
   if (puzzleStep === puzzle.notes.length) {
     puzzleStep = 0;
-    getLevelGates()[activePuzzleIndex].openTarget = 1;
+    const gate = getLevelGates()[activePuzzleIndex];
+    gate.openTarget = 1;
+    gate.flashTime = 1.15;
+    spawnSceneParticles(
+      gate.x,
+      gate.floorY - 66,
+      34,
+      ["#fff1c4", "#e7cb83", "#c5dda2"],
+      112,
+    );
     redirectFloodwater();
     activePuzzleIndex += 1;
     puzzleStatus = "solved";
@@ -492,9 +593,18 @@ function strikeBell(bell) {
 
   const result = registerPuzzleStrike(bell);
   bell.result = result.status;
-  bellFeedback = `${result.message}${soundEnabled ? "" : "  ·  SOUND OFF"}`;
+  bellFeedback = `${result.message}${soundEnabled && bellSoundEnabled ? "" : "  ·  SOUND OFF"}`;
   bellFeedbackTime = 1.8;
   updatePuzzleStatus();
+  spawnSceneParticles(
+    bell.x,
+    bell.y,
+    result.status === "incorrect" ? 7 : 12,
+    result.status === "incorrect"
+      ? ["#df8978", "#e7bb9c"]
+      : ["#fff1c4", "#e7cb83", "#c5dda2"],
+    70,
+  );
 
   if (result.status === "solved") {
     playBellChord(result.notes);
@@ -508,12 +618,14 @@ function updateAcousticMechanisms(deltaTime) {
   const gates = getLevelGates();
   for (let index = 0; index < gates.length; index += 1) {
     const gate = gates[index];
+    gate.flashTime = Math.max(0, gate.flashTime - deltaTime);
     const ringTarget =
       gate.openTarget || index === activePuzzleIndex ? 1 : 0.12;
 
     if (reduceMotion) {
       gate.openProgress = gate.openTarget;
       gate.ringGlow = ringTarget;
+      gate.flashTime = 0;
       continue;
     }
 
@@ -818,7 +930,9 @@ function drawRain(time) {
       ? monsoonDrops
       : rainDrops;
   context.lineWidth = heavyRain ? 1.4 : 1;
-  for (const drop of drops) {
+  const surfaceY = heavyRain ? floodState.waterLevel : GROUND_Y;
+  for (let index = 0; index < drops.length; index += 1) {
+    const drop = drops[index];
     const y = (drop.y + time * drop.speed) % (VIEW_HEIGHT + drop.length);
     const opacity = Math.min(0.55, drop.opacity * (heavyRain ? 1.25 : 1)) * rainFade;
     context.strokeStyle = `rgba(222, 231, 218, ${opacity})`;
@@ -826,6 +940,16 @@ function drawRain(time) {
     context.moveTo(drop.x, y);
     context.lineTo(drop.x - 4, y + drop.length);
     context.stroke();
+
+    const impactY = y + drop.length;
+    if (index % 7 === 0 && Math.abs(impactY - surfaceY) < 7) {
+      const splashAlpha = (1 - Math.abs(impactY - surfaceY) / 7) * opacity * 1.8;
+      context.beginPath();
+      context.ellipse(drop.x - 2, surfaceY, 5, 1.6, 0, 0, Math.PI * 2);
+      context.strokeStyle = `rgba(215, 229, 208, ${splashAlpha})`;
+      context.lineWidth = 1.2;
+      context.stroke();
+    }
   }
 }
 
@@ -1247,6 +1371,26 @@ function drawAcousticMechanisms(time) {
     const isOpen = gate.openProgress > 0.92;
     const ringX = gate.x + 27;
     const ringY = top + 10;
+    const glowAlpha = Math.max(gate.openProgress * 0.16, gate.flashTime * 0.34);
+
+    if (glowAlpha > 0.005) {
+      const portalGlow = context.createRadialGradient(
+        gate.x,
+        top + 40,
+        5,
+        gate.x,
+        top + 40,
+        82,
+      );
+      portalGlow.addColorStop(0, `rgba(226, 218, 164, ${glowAlpha})`);
+      portalGlow.addColorStop(0.55, `rgba(163, 205, 158, ${glowAlpha * 0.48})`);
+      portalGlow.addColorStop(1, "rgba(163, 205, 158, 0)");
+      context.save();
+      context.globalCompositeOperation = "screen";
+      context.fillStyle = portalGlow;
+      context.fillRect(gate.x - 82, top - 22, 164, gate.floorY - top + 34);
+      context.restore();
+    }
 
     context.fillStyle = "#544a35";
     context.fillRect(gate.x - 25, top, 6, gate.floorY - top);
@@ -1280,7 +1424,8 @@ function drawAcousticMechanisms(time) {
       }
     }
 
-    const ringPulse = 1 + (isActive ? Math.sin(time * 4) * 0.08 : 0);
+    const ringPulse =
+      1 + (isActive ? Math.sin(time * 4) * 0.08 : 0) + gate.flashTime * 0.1;
     const ringColor = isOpen ? "#c9dda5" : isActive ? "#e5cb8d" : "#899078";
     context.save();
     context.globalAlpha = 0.48 + gate.ringGlow * 0.52;
@@ -1734,6 +1879,7 @@ function drawEnvironment(time) {
   drawFloodwater(animationTime);
   drawFloodChannels(animationTime);
   drawRain(animationTime);
+  drawSceneParticles();
   drawTutorialGuide();
   drawInterconnectedGuide();
   drawHardGuide();
@@ -1908,6 +2054,7 @@ function startGame() {
   puzzleStatus = "ready";
   puzzleStatusTime = 0;
   victoryAnimation = null;
+  sceneParticles.length = 0;
   floodState.waterLevel = FLOOD_START_LEVEL;
   floodState.drainTarget = null;
   floodState.riseRate =
@@ -1928,16 +2075,19 @@ function startGame() {
     gate.openTarget = 0;
     gate.ringGlow = 0;
     gate.gearAngle = 0;
+    gate.flashTime = 0;
   });
   finalGates.forEach((gate) => {
     gate.openProgress = 0;
     gate.openTarget = 0;
     gate.ringGlow = 0;
     gate.gearAngle = 0;
+    gate.flashTime = 0;
   });
   lastWaterStatus = "";
   updatePuzzleStatus();
   updateWaterStatus();
+  refreshAmbientGains();
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   isPlaying = true;
@@ -2104,64 +2254,106 @@ function updateSoundControls() {
   soundState.textContent = stateLabel;
   gameSoundState.textContent = stateLabel;
   soundSwitch.setAttribute("aria-checked", String(soundEnabled));
+  bellSoundSwitch.setAttribute("aria-checked", String(bellSoundEnabled));
+  rainSoundSwitch.setAttribute("aria-checked", String(rainSoundEnabled));
+  waterSoundSwitch.setAttribute("aria-checked", String(waterSoundEnabled));
+  masterVolume.value = String(Math.round(masterVolumeLevel * 100));
+  masterVolumeValue.value = `${Math.round(masterVolumeLevel * 100)}%`;
   soundButtons.forEach((button) => {
     button.setAttribute("aria-pressed", String(soundEnabled));
+    button.setAttribute(
+      "aria-label",
+      `Turn game sounds ${soundEnabled ? "off" : "on"}`,
+    );
   });
 }
 
-function createRainSound() {
-  audioContext = new window.AudioContext();
-  const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+function createAmbientChannel(buffer, highPassFrequency, lowPassFrequency) {
+  const source = audioContext.createBufferSource();
+  const highPass = audioContext.createBiquadFilter();
+  const lowPass = audioContext.createBiquadFilter();
+  const gain = audioContext.createGain();
+  source.buffer = buffer;
+  source.loop = true;
+  highPass.type = "highpass";
+  highPass.frequency.value = highPassFrequency;
+  lowPass.type = "lowpass";
+  lowPass.frequency.value = lowPassFrequency;
+  gain.gain.value = 0.0001;
+  source.connect(highPass);
+  highPass.connect(lowPass);
+  lowPass.connect(gain);
+  gain.connect(audioContext.destination);
+  source.start();
+  return gain;
+}
+
+function createAmbientSounds() {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) return false;
+
+  audioContext = new AudioContextConstructor();
+  const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 3, audioContext.sampleRate);
   const channel = buffer.getChannelData(0);
   for (let index = 0; index < channel.length; index += 1) {
     channel[index] = (Math.random() * 2 - 1) * 0.45;
   }
 
-  const source = audioContext.createBufferSource();
-  const highPass = audioContext.createBiquadFilter();
-  const lowPass = audioContext.createBiquadFilter();
-  rainGain = audioContext.createGain();
-  source.buffer = buffer;
-  source.loop = true;
-  highPass.type = "highpass";
-  highPass.frequency.value = 650;
-  lowPass.type = "lowpass";
-  lowPass.frequency.value = 5800;
-  rainGain.gain.value = 0.0001;
-  source.connect(highPass);
-  highPass.connect(lowPass);
-  lowPass.connect(rainGain);
-  rainGain.connect(audioContext.destination);
-  source.start();
+  rainGain = createAmbientChannel(buffer, 580, 6200);
+  waterGain = createAmbientChannel(buffer, 90, 1150);
+  return true;
+}
+
+function refreshAmbientGains() {
+  if (!audioContext || !rainGain || !waterGain) return;
+
+  const now = audioContext.currentTime;
+  const rainLevel = isWaterChallengeLevel() ? 1 : 0.72;
+  const waterLevel = isWaterChallengeLevel()
+    ? 1.16
+    : selectedLevel === "THE WATERFALL PASS"
+      ? 1.05
+      : 0.56;
+  const rainTarget =
+    soundEnabled && rainSoundEnabled ? 0.046 * masterVolumeLevel * rainLevel : 0.0001;
+  const waterTarget =
+    soundEnabled && waterSoundEnabled ? 0.034 * masterVolumeLevel * waterLevel : 0.0001;
+  rainGain.gain.setTargetAtTime(rainTarget, now, 0.32);
+  waterGain.gain.setTargetAtTime(waterTarget, now, 0.45);
 }
 
 async function setSoundEnabled(enabled) {
   audioNotice.textContent = "";
   if (!enabled) {
     soundEnabled = false;
-    if (rainGain && audioContext) {
-      rainGain.gain.setTargetAtTime(0.0001, audioContext.currentTime, 0.12);
-    }
     updateSoundControls();
-    return;
-  }
-
-  if (!window.AudioContext) {
-    audioNotice.textContent = "Rain sounds are not supported in this browser.";
+    refreshAmbientGains();
     return;
   }
 
   try {
-    if (!audioContext) createRainSound();
+    if (!audioContext && !createAmbientSounds()) {
+      audioNotice.textContent = "Sound is not supported in this browser.";
+      return;
+    }
     if (audioContext.state === "suspended") await audioContext.resume();
-    rainGain.gain.setTargetAtTime(0.035, audioContext.currentTime, 0.2);
     soundEnabled = true;
     updateSoundControls();
+    refreshAmbientGains();
   } catch (error) {
     soundEnabled = false;
+    const failedContext = audioContext;
+    audioContext = null;
+    rainGain = null;
+    waterGain = null;
     updateSoundControls();
-    audioNotice.textContent = "Rain sounds could not be started. Please check your browser audio settings.";
-    console.error("Unable to start rain ambience.", error);
+    audioNotice.textContent = "Sound could not be started. Please check your browser audio settings.";
+    console.error("Unable to start the game soundscape.", error);
+    if (failedContext) {
+      failedContext.close().catch((closeError) => {
+        console.error("Unable to close the failed audio context.", closeError);
+      });
+    }
   }
 }
 
@@ -2170,6 +2362,25 @@ soundButtons.forEach((button) => {
 });
 
 soundSwitch.addEventListener("click", () => setSoundEnabled(!soundEnabled));
+bellSoundSwitch.addEventListener("click", () => {
+  bellSoundEnabled = !bellSoundEnabled;
+  updateSoundControls();
+});
+rainSoundSwitch.addEventListener("click", () => {
+  rainSoundEnabled = !rainSoundEnabled;
+  updateSoundControls();
+  refreshAmbientGains();
+});
+waterSoundSwitch.addEventListener("click", () => {
+  waterSoundEnabled = !waterSoundEnabled;
+  updateSoundControls();
+  refreshAmbientGains();
+});
+masterVolume.addEventListener("input", () => {
+  masterVolumeLevel = Number(masterVolume.value) / 100;
+  masterVolumeValue.value = `${masterVolume.value}%`;
+  refreshAmbientGains();
+});
 
 document.getElementById("play-button").addEventListener("click", startGame);
 document.getElementById("pause-button").addEventListener("click", pauseGame);
@@ -2220,6 +2431,7 @@ document.querySelectorAll(".level-card").forEach((button) => {
     document.querySelectorAll(".level-card").forEach((card) => {
       card.classList.toggle("is-selected", card === button);
     });
+    refreshAmbientGains();
     closePanel(document.getElementById("levels-panel"));
   });
 });
@@ -2360,6 +2572,7 @@ function gameLoop(currentTime) {
       finishLevel();
     }
   }
+  if (isPlaying || victoryAnimation) updateSceneParticles(deltaTime);
   updateGrandVictory(deltaTime);
   if (isPlaying || victoryAnimation) {
     render();
