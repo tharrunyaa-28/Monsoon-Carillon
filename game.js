@@ -30,6 +30,12 @@ const walkablePlatforms = [
   { x: 370, y: 392, width: 180 },
   { x: 650, y: 435, width: 205 },
 ];
+const bells = [
+  { x: 397, y: 329, note: "C5", frequency: 523.25, ringTime: 0, strikes: 0 },
+  { x: 439, y: 329, note: "E5", frequency: 659.25, ringTime: 0, strikes: 0 },
+  { x: 481, y: 329, note: "G5", frequency: 783.99, ringTime: 0, strikes: 0 },
+  { x: 523, y: 329, note: "C6", frequency: 1046.5, ringTime: 0, strikes: 0 },
+];
 
 canvas.width = VIEW_WIDTH;
 canvas.height = VIEW_HEIGHT;
@@ -64,6 +70,9 @@ let soundEnabled = false;
 let audioContext;
 let rainGain;
 let sceneTime = 0;
+let bellFeedback = "";
+let bellFeedbackTime = 0;
+let hoveredBell = null;
 
 const rainDrops = Array.from({ length: 92 }, (_, index) => ({
   x: (index * 137.5) % VIEW_WIDTH,
@@ -85,6 +94,78 @@ function pointerPosition(event) {
   };
 }
 
+function getNearbyBell() {
+  const playerCenterY = player.y - player.height / 2;
+  let nearest = null;
+  let nearestDistance = 112;
+
+  for (const bell of bells) {
+    const distance = Math.hypot(bell.x - player.x, bell.y - playerCenterY);
+    if (distance < nearestDistance) {
+      nearest = bell;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
+function getBellAtPoint(point) {
+  return (
+    bells.find((bell) => Math.hypot(bell.x - point.x, bell.y - point.y) < 22) ||
+    null
+  );
+}
+
+function playBellTone(frequency) {
+  if (!soundEnabled || !window.AudioContext) return;
+
+  try {
+    if (!audioContext) audioContext = new window.AudioContext();
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch((error) => {
+        console.error("Unable to resume audio for the bell.", error);
+      });
+    }
+
+    const now = audioContext.currentTime;
+    const fundamental = audioContext.createOscillator();
+    const overtone = audioContext.createOscillator();
+    const fundamentalGain = audioContext.createGain();
+    const overtoneGain = audioContext.createGain();
+
+    fundamental.type = "sine";
+    fundamental.frequency.setValueAtTime(frequency, now);
+    fundamentalGain.gain.setValueAtTime(0.0001, now);
+    fundamentalGain.gain.exponentialRampToValueAtTime(0.13, now + 0.015);
+    fundamentalGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(frequency * 2.76, now);
+    overtoneGain.gain.setValueAtTime(0.0001, now);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.035, now + 0.012);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+
+    fundamental.connect(fundamentalGain);
+    overtone.connect(overtoneGain);
+    fundamentalGain.connect(audioContext.destination);
+    overtoneGain.connect(audioContext.destination);
+    fundamental.start(now);
+    overtone.start(now);
+    fundamental.stop(now + 1.85);
+    overtone.stop(now + 0.95);
+  } catch (error) {
+    console.error("Unable to play the terrace bell.", error);
+  }
+}
+
+function strikeBell(bell) {
+  bell.ringTime = 1.25;
+  bell.strikes += 1;
+  bellFeedback = `${bell.note}  ·  ${Math.round(bell.frequency)} Hz${soundEnabled ? "" : "  ·  SOUND OFF"}`;
+  bellFeedbackTime = 1.8;
+  playBellTone(bell.frequency);
+}
+
 function playerHasSupport() {
   const left = player.x - player.width / 2;
   const right = player.x + player.width / 2;
@@ -99,6 +180,11 @@ function playerHasSupport() {
 }
 
 function updatePlayer(deltaTime) {
+  for (const bell of bells) {
+    bell.ringTime = Math.max(0, bell.ringTime - deltaTime);
+  }
+  bellFeedbackTime = Math.max(0, bellFeedbackTime - deltaTime);
+
   let horizontal = 0;
   if (keys.has("ArrowLeft") || keys.has("KeyA")) horizontal -= 1;
   if (keys.has("ArrowRight") || keys.has("KeyD")) horizontal += 1;
@@ -383,6 +469,183 @@ function drawWalkablePlatforms() {
   }
 }
 
+function drawCarillon(time) {
+  const beamX = 359;
+  const beamY = 279;
+  const beamWidth = 202;
+
+  context.fillStyle = "#493f2e";
+  context.fillRect(beamX + 5, beamY + 5, beamWidth, 8);
+  context.fillStyle = "#92754a";
+  context.fillRect(beamX, beamY, beamWidth, 8);
+  context.fillStyle = "#c2a56b";
+  context.fillRect(beamX + 3, beamY + 1, beamWidth - 6, 2);
+
+  for (const postX of [beamX + 7, beamX + beamWidth - 13]) {
+    context.fillStyle = "#594832";
+    context.fillRect(postX, beamY + 7, 7, 106);
+    context.fillStyle = "#a18858";
+    context.fillRect(postX + 2, beamY + 8, 2, 103);
+  }
+
+  context.strokeStyle = "#6e5838";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(beamX + 13, beamY + 73);
+  context.lineTo(beamX + 54, beamY + 12);
+  context.moveTo(beamX + beamWidth - 13, beamY + 73);
+  context.lineTo(beamX + beamWidth - 54, beamY + 12);
+  context.stroke();
+
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(552, 382);
+  context.bezierCurveTo(580, 387, 607, 406, 650, 412);
+  context.strokeStyle = "#786e53";
+  context.lineWidth = 13;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(552, 382);
+  context.bezierCurveTo(580, 387, 607, 406, 650, 412);
+  context.strokeStyle = "rgba(151, 188, 165, 0.9)";
+  context.lineWidth = 6;
+  context.stroke();
+
+  context.save();
+  context.translate(566, 373);
+  if (bells.some((bell) => bell.ringTime > 0)) {
+    context.rotate(time * 1.4);
+  }
+  context.strokeStyle = "#574631";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.arc(0, 0, 15, 0, Math.PI * 2);
+  context.stroke();
+  context.strokeStyle = "#c0a36a";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(0, 0, 11, 0, Math.PI * 2);
+  for (let spoke = 0; spoke < 8; spoke += 1) {
+    const angle = (spoke / 8) * Math.PI * 2;
+    context.moveTo(Math.cos(angle) * 3, Math.sin(angle) * 3);
+    context.lineTo(Math.cos(angle) * 12, Math.sin(angle) * 12);
+  }
+  context.stroke();
+  context.fillStyle = "#e0c47e";
+  context.beginPath();
+  context.arc(0, 0, 3.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  for (const bell of bells) {
+    const ringing = bell.ringTime > 0;
+    const swing = ringing ? Math.sin((1.25 - bell.ringTime) * 34) * 0.13 : 0;
+
+    context.strokeStyle = "#69583c";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(bell.x, beamY + 8);
+    context.lineTo(bell.x, bell.y - 14);
+    context.stroke();
+
+    context.save();
+    context.translate(bell.x, bell.y);
+    context.rotate(swing);
+    context.fillStyle = "#8b7044";
+    context.beginPath();
+    context.moveTo(-5, -12);
+    context.lineTo(5, -12);
+    context.lineTo(7, -3);
+    context.quadraticCurveTo(10, 5, 14, 8);
+    context.quadraticCurveTo(0, 13, -14, 8);
+    context.quadraticCurveTo(-10, 5, -7, -3);
+    context.closePath();
+    context.fill();
+
+    const bellGradient = context.createLinearGradient(-9, -8, 9, 8);
+    bellGradient.addColorStop(0, ringing ? "#f2d48a" : "#d2b56f");
+    bellGradient.addColorStop(0.52, "#b08d4e");
+    bellGradient.addColorStop(1, "#755b35");
+    context.fillStyle = bellGradient;
+    context.beginPath();
+    context.moveTo(-5, -12);
+    context.lineTo(5, -12);
+    context.lineTo(7, -3);
+    context.quadraticCurveTo(10, 5, 13, 7);
+    context.quadraticCurveTo(0, 11, -13, 7);
+    context.quadraticCurveTo(-10, 5, -7, -3);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "rgba(255, 236, 184, 0.72)";
+    context.lineWidth = 1;
+    context.stroke();
+
+    context.fillStyle = "#644c2e";
+    context.beginPath();
+    context.ellipse(0, 8, 3, 2, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+
+    if (ringing) {
+      const progress = 1.25 - bell.ringTime;
+      context.strokeStyle = `rgba(241, 220, 159, ${bell.ringTime / 1.25})`;
+      context.lineWidth = 1.5;
+      for (let side = -1; side <= 1; side += 2) {
+        context.beginPath();
+        context.arc(
+          bell.x + side * (11 + progress * 9),
+          bell.y - 2,
+          9 + progress * 6,
+          side < 0 ? -0.85 : Math.PI + 0.85,
+          side < 0 ? 0.85 : Math.PI - 0.85,
+        );
+        context.stroke();
+      }
+
+      context.fillStyle = "#f4e7c2";
+      context.font = "italic 15px Georgia, serif";
+      context.textAlign = "center";
+      context.fillText(bell.note, bell.x + Math.sin(progress * 9) * 7, bell.y - 19 - progress * 21);
+    }
+
+    context.fillStyle = "#f1dfb3";
+    context.font = "9px sans-serif";
+    context.textAlign = "center";
+    context.fillText(bell.note, bell.x, bell.y + 24);
+  }
+
+  const nearbyBell = getNearbyBell();
+  const promptBell = hoveredBell || nearbyBell;
+  if (promptBell) {
+    const prompt = hoveredBell
+      ? `CLICK TO RING  ${promptBell.note}`
+      : `E  ·  STRIKE  ${promptBell.note}`;
+    context.font = "600 10px sans-serif";
+    const promptWidth = context.measureText(prompt).width + 20;
+    const promptX = clamp(promptBell.x - promptWidth / 2, 8, VIEW_WIDTH - promptWidth - 8);
+    const promptY = beamY - 28;
+    context.fillStyle = "rgba(20, 35, 25, 0.78)";
+    context.fillRect(promptX, promptY, promptWidth, 19);
+    context.fillStyle = "#e8d39e";
+    context.textAlign = "center";
+    context.fillText(prompt, promptX + promptWidth / 2, promptY + 13);
+  }
+
+  if (bellFeedbackTime > 0) {
+    const fade = Math.min(1, bellFeedbackTime * 2);
+    context.font = "600 13px sans-serif";
+    const feedbackWidth = Math.max(200, context.measureText(bellFeedback).width + 28);
+    context.globalAlpha = fade;
+    context.fillStyle = "rgba(20, 35, 25, 0.8)";
+    context.fillRect(VIEW_WIDTH / 2 - feedbackWidth / 2, 18, feedbackWidth, 34);
+    context.fillStyle = "#f1dfb3";
+    context.textAlign = "center";
+    context.fillText(bellFeedback, VIEW_WIDTH / 2, 40);
+    context.globalAlpha = 1;
+  }
+}
+
 function drawEnvironment(time) {
   const scene = LEVEL_SCENES[selectedLevel] || LEVEL_SCENES["THE WOODLAND EDGE"];
   const still = document.documentElement.classList.contains("reduce-motion");
@@ -455,6 +718,7 @@ function drawEnvironment(time) {
   context.fillStyle = "rgba(18, 38, 26, 0.38)";
   context.fillRect(0, 500, VIEW_WIDTH, 40);
   drawWalkablePlatforms();
+  drawCarillon(animationTime);
   drawRain(animationTime);
 }
 
@@ -562,6 +826,12 @@ function startGame() {
   jumpQueued = false;
   keys.clear();
   pointer.active = false;
+  hoveredBell = null;
+  bellFeedback = "";
+  bellFeedbackTime = 0;
+  bells.forEach((bell) => {
+    bell.ringTime = 0;
+  });
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   isPlaying = true;
@@ -644,6 +914,7 @@ document.getElementById("play-button").addEventListener("click", startGame);
 document.getElementById("back-button").addEventListener("click", () => {
   isPlaying = false;
   pointer.active = false;
+  hoveredBell = null;
   jumpQueued = false;
   keys.clear();
   gameScreen.hidden = true;
@@ -690,14 +961,21 @@ window.addEventListener("keydown", (event) => {
     if (openPanel) closePanel(openPanel);
   }
   if (
-    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(
-      event.code,
-    ) &&
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyE"].includes(event.code) &&
     isPlaying
   ) {
     event.preventDefault();
   }
   if (isPlaying) {
+    if (event.code === "KeyE" && !event.repeat) {
+      const bell = getNearbyBell();
+      if (bell) {
+        strikeBell(bell);
+      } else {
+        bellFeedback = "MOVE CLOSER TO THE CARILLON";
+        bellFeedbackTime = 1.2;
+      }
+    }
     if (!event.repeat && ["ArrowUp", "Space"].includes(event.code)) {
       jumpQueued = true;
     }
@@ -729,11 +1007,25 @@ function activatePointer(event) {
 
 canvas.addEventListener("pointerdown", (event) => {
   canvas.setPointerCapture(event.pointerId);
-  activatePointer(event);
+  const position = pointerPosition(event);
+  const bell = getBellAtPoint(position);
+  if (bell) {
+    pointer.active = false;
+    hoveredBell = bell;
+    strikeBell(bell);
+  } else {
+    activatePointer(event);
+  }
 });
 
 canvas.addEventListener("pointermove", (event) => {
+  hoveredBell = getBellAtPoint(pointerPosition(event));
+  canvas.style.cursor = hoveredBell ? "pointer" : "crosshair";
   if (pointer.active) activatePointer(event);
+});
+
+canvas.addEventListener("pointerleave", () => {
+  if (!pointer.active) hoveredBell = null;
 });
 
 canvas.addEventListener("pointerup", (event) => {
