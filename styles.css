@@ -483,6 +483,9 @@ p {
 .level-list {
   display: grid;
   gap: 7px;
+  max-height: min(52vh, 360px);
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .level-card {

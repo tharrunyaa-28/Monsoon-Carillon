@@ -78,7 +78,7 @@
           </div>
         </div>
         <div class="scene-note" aria-hidden="true">
-          <span>01 — THE WOODLAND EDGE</span>
+          <span id="menu-scene-title">00 — THE CARILLON LESSON</span>
           <span class="scene-note__rule"></span>
           <span>WESTERN GHATS · 5:42 AM</span>
         </div>
@@ -111,7 +111,12 @@
         <h2 id="levels-title">A place to begin.</h2>
         <p class="dialog-intro">Each path has its own kind of quiet.</p>
         <div class="level-list">
-          <button class="level-card is-selected" data-level="THE WOODLAND EDGE">
+          <button class="level-card is-selected" data-level="THE CARILLON LESSON">
+            <span class="level-card__number">00</span>
+            <span class="level-card__copy"><strong>The Carillon Lesson</strong><small>Learn the controls and play your first chord</small></span>
+            <span class="level-card__mark" aria-hidden="true">↗</span>
+          </button>
+          <button class="level-card" data-level="THE WOODLAND EDGE">
             <span class="level-card__number">01</span>
             <span class="level-card__copy"><strong>The Woodland Edge</strong><small>Fern-soft trails beneath the canopy</small></span>
             <span class="level-card__mark" aria-hidden="true">↗</span>
@@ -135,6 +140,24 @@
             <span class="level-card__number">05</span>
             <span class="level-card__copy"><strong>The Waterfall Pass</strong><small>Follow the stone channels through the rain</small></span>
             <span class="level-card__mark" aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-backdrop" id="completion-screen" aria-labelledby="completion-title" hidden>
+      <div class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="completion-title">
+        <p class="eyebrow"><span class="eyebrow__line"></span> <span id="completion-eyebrow">PATH COMPLETE</span></p>
+        <h2 id="completion-title">Harmony restored.</h2>
+        <p class="dialog-intro" id="completion-message">The bells have found their way home.</p>
+        <div class="main-menu completion-actions">
+          <button class="menu-button menu-button--primary" id="completion-replay" type="button">
+            <span class="menu-button__icon" aria-hidden="true">↻</span>
+            <span>Play again</span>
+          </button>
+          <button class="menu-button" id="completion-levels" type="button">
+            <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">⌖</span>
+            <span>Choose another path</span>
           </button>
         </div>
       </div>

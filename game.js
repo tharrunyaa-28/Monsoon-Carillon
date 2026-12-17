@@ -9,6 +9,7 @@ const soundButtons = [
   document.getElementById("sound-toggle"),
   document.getElementById("game-sound-toggle"),
 ];
+const TUTORIAL_LEVEL = "THE CARILLON LESSON";
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
@@ -17,6 +18,7 @@ const motionSwitch = document.querySelector(".motion-switch");
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const LEVEL_SCENES = {
+  "THE CARILLON LESSON": { seed: 11, mistOffset: -8 },
   "THE WOODLAND EDGE": { seed: 3, mistOffset: 0 },
   "THE STONE BRIDGE": { seed: 17, mistOffset: 28 },
   "THE LANTERN GROVE": { seed: 31, mistOffset: -22 },
@@ -75,7 +77,7 @@ const player = {
 };
 
 let isPlaying = false;
-let selectedLevel = "THE WOODLAND EDGE";
+let selectedLevel = TUTORIAL_LEVEL;
 let soundEnabled = false;
 let audioContext;
 let rainGain;
@@ -87,6 +89,12 @@ let activePuzzleIndex = 0;
 let puzzleStep = 0;
 let puzzleStatus = "ready";
 let puzzleStatusTime = 0;
+const tutorialProgress = {
+  walked: false,
+  jumped: false,
+  rang: false,
+};
+const completionScreen = document.getElementById("completion-screen");
 
 const rainDrops = Array.from({ length: 92 }, (_, index) => ({
   x: (index * 137.5) % VIEW_WIDTH,
@@ -98,6 +106,20 @@ const rainDrops = Array.from({ length: 92 }, (_, index) => ({
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
+}
+
+function getLevelBells() {
+  return selectedLevel === TUTORIAL_LEVEL ? bells.slice(0, 3) : bells;
+}
+
+function getLevelPuzzles() {
+  return selectedLevel === TUTORIAL_LEVEL ? chordPuzzles.slice(0, 1) : chordPuzzles;
+}
+
+function getLevelGates() {
+  return selectedLevel === TUTORIAL_LEVEL
+    ? acousticGates.slice(0, 1)
+    : acousticGates;
 }
 
 function pointerPosition(event) {
@@ -113,7 +135,7 @@ function getNearbyBell() {
   let nearest = null;
   let nearestDistance = 112;
 
-  for (const bell of bells) {
+  for (const bell of getLevelBells()) {
     const distance = Math.hypot(bell.x - player.x, bell.y - playerCenterY);
     if (distance < nearestDistance) {
       nearest = bell;
@@ -125,7 +147,9 @@ function getNearbyBell() {
 
 function getBellAtPoint(point) {
   return (
-    bells.find((bell) => Math.hypot(bell.x - point.x, bell.y - point.y) < 22) ||
+    getLevelBells().find(
+      (bell) => Math.hypot(bell.x - point.x, bell.y - point.y) < 22,
+    ) ||
     null
   );
 }
@@ -174,19 +198,20 @@ function playBellTone(frequency, volume = 1) {
 
 function playBellChord(notes) {
   for (const note of notes) {
-    const bell = bells.find((entry) => entry.note === note);
+    const bell = getLevelBells().find((entry) => entry.note === note);
     if (bell) playBellTone(bell.frequency, 0.45);
   }
 }
 
 function registerPuzzleStrike(bell) {
-  if (activePuzzleIndex >= chordPuzzles.length) {
+  const puzzles = getLevelPuzzles();
+  if (activePuzzleIndex >= puzzles.length) {
     puzzleStatus = "complete";
     puzzleStatusTime = 1.4;
     return { status: "complete", message: `FREE PLAY  ·  ${bell.note}` };
   }
 
-  const puzzle = chordPuzzles[activePuzzleIndex];
+  const puzzle = puzzles[activePuzzleIndex];
   if (bell.note !== puzzle.notes[puzzleStep]) {
     puzzleStep = 0;
     puzzleStatus = "incorrect";
@@ -201,7 +226,7 @@ function registerPuzzleStrike(bell) {
   puzzleStatusTime = 1.5;
   if (puzzleStep === puzzle.notes.length) {
     puzzleStep = 0;
-    acousticGates[activePuzzleIndex].openTarget = 1;
+    getLevelGates()[activePuzzleIndex].openTarget = 1;
     activePuzzleIndex += 1;
     puzzleStatus = "solved";
     return {
@@ -222,6 +247,7 @@ function strikeBell(bell) {
   bell.ringTime = 1.25;
   bell.resultTime = 0.85;
   bell.strikes += 1;
+  tutorialProgress.rang = true;
 
   const result = registerPuzzleStrike(bell);
   bell.result = result.status;
@@ -237,8 +263,9 @@ function strikeBell(bell) {
 
 function updateAcousticMechanisms(deltaTime) {
   const reduceMotion = document.documentElement.classList.contains("reduce-motion");
-  for (let index = 0; index < acousticGates.length; index += 1) {
-    const gate = acousticGates[index];
+  const gates = getLevelGates();
+  for (let index = 0; index < gates.length; index += 1) {
+    const gate = gates[index];
     const ringTarget =
       gate.openTarget || index === activePuzzleIndex ? 1 : 0.12;
 
@@ -302,7 +329,9 @@ function updatePlayer(deltaTime) {
     player.velocityY = -555;
     player.grounded = false;
     player.groundedOn = null;
+    tutorialProgress.jumped = true;
   }
+  if (horizontal !== 0) tutorialProgress.walked = true;
   jumpQueued = false;
   player.crouching = keys.has("ArrowDown");
 
@@ -567,8 +596,9 @@ function drawPuzzleProgress() {
   const panelY = 16;
   const panelWidth = 282;
   const panelHeight = 91;
-  const complete = activePuzzleIndex >= chordPuzzles.length;
-  const puzzle = chordPuzzles[activePuzzleIndex];
+  const puzzles = getLevelPuzzles();
+  const complete = activePuzzleIndex >= puzzles.length;
+  const puzzle = puzzles[activePuzzleIndex];
   const statusColor =
     puzzleStatus === "incorrect" && puzzleStatusTime > 0
       ? "#df8978"
@@ -586,12 +616,12 @@ function drawPuzzleProgress() {
   context.font = "600 9px sans-serif";
   context.fillStyle = "#d4bd86";
   context.fillText(
-    `HARMONIES  ${Math.min(activePuzzleIndex, chordPuzzles.length)} / ${chordPuzzles.length}`,
+    `HARMONIES  ${Math.min(activePuzzleIndex, puzzles.length)} / ${puzzles.length}`,
     panelX + 11,
     panelY + 15,
   );
 
-  for (let index = 0; index < chordPuzzles.length; index += 1) {
+  for (let index = 0; index < puzzles.length; index += 1) {
     const x = panelX + 215 + index * 17;
     context.fillStyle = index < activePuzzleIndex ? "#d7bd7e" : "rgba(238, 233, 217, 0.22)";
     context.fillRect(x, panelY + 10, 12, 4);
@@ -655,6 +685,63 @@ function drawPuzzleProgress() {
   context.fillText(`${puzzleStep}/${notes.length}`, panelX + panelWidth - 10, chipY + 3);
 }
 
+function drawTutorialGuide() {
+  if (selectedLevel !== TUTORIAL_LEVEL) return;
+
+  const steps = [
+    { complete: tutorialProgress.walked, text: "Walk  ·  A / D or ← →" },
+    { complete: tutorialProgress.jumped, text: "Jump  ·  ↑ or Space" },
+    { complete: tutorialProgress.rang, text: "Ring  ·  E nearby or click" },
+    {
+      complete: activePuzzleIndex > 0,
+      text: "Harmony  ·  C5 → E5 → G5",
+    },
+  ];
+  const nextStep = steps.findIndex((step) => !step.complete);
+  const x = 650;
+  const y = 16;
+  const width = 294;
+  const height = 112;
+
+  context.fillStyle = "rgba(20, 35, 25, 0.84)";
+  context.fillRect(x, y, width, height);
+  context.strokeStyle = "rgba(205, 184, 131, 0.46)";
+  context.lineWidth = 1;
+  context.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
+  context.fillStyle = "#d4bd86";
+  context.font = "600 9px sans-serif";
+  context.textAlign = "left";
+  context.fillText("THE CARILLON LESSON", x + 12, y + 16);
+
+  for (let index = 0; index < steps.length; index += 1) {
+    const rowY = y + 35 + index * 19;
+    const { complete, text } = steps[index];
+    const isNext = index === nextStep;
+    const color = complete ? "#c8d7aa" : isNext ? "#f0d99e" : "#abb29c";
+
+    context.beginPath();
+    context.arc(x + 16, rowY - 3, 5, 0, Math.PI * 2);
+    context.fillStyle = complete ? "#91aa75" : "rgba(238, 233, 217, 0.08)";
+    context.fill();
+    context.strokeStyle = color;
+    context.lineWidth = 1;
+    context.stroke();
+    if (complete) {
+      context.strokeStyle = "#243927";
+      context.lineWidth = 1.4;
+      context.beginPath();
+      context.moveTo(x + 13, rowY - 3);
+      context.lineTo(x + 15, rowY - 1);
+      context.lineTo(x + 19, rowY - 6);
+      context.stroke();
+    }
+
+    context.fillStyle = color;
+    context.font = isNext ? "600 10px sans-serif" : "10px sans-serif";
+    context.fillText(text, x + 28, rowY);
+  }
+}
+
 function drawGear(x, y, radius, rotation, active) {
   context.save();
   context.translate(x, y);
@@ -698,31 +785,41 @@ function drawGear(x, y, radius, rotation, active) {
   context.restore();
 }
 
+function drawGearLink(from, to) {
+  const controlX = (from.x + to.x) / 2;
+  const controlY = (from.y + to.y) / 2 - 20;
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.quadraticCurveTo(controlX, controlY, to.x, to.y);
+  context.strokeStyle = "rgba(54, 48, 35, 0.9)";
+  context.lineWidth = 6;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.quadraticCurveTo(controlX, controlY, to.x, to.y);
+  context.strokeStyle = "rgba(186, 157, 97, 0.75)";
+  context.lineWidth = 1.5;
+  context.stroke();
+}
+
 function drawAcousticMechanisms(time) {
-  const gears = acousticGates.map((gate) => ({
+  const gates = getLevelGates();
+  const gears = gates.map((gate) => ({
     x: gate.x - 34,
     y: gate.floorY - 49,
   }));
 
   context.lineCap = "round";
   context.lineJoin = "round";
-  context.beginPath();
-  context.moveTo(gears[0].x, gears[0].y);
-  context.quadraticCurveTo(411, 320, gears[1].x, gears[1].y);
-  context.quadraticCurveTo(703, 318, gears[2].x, gears[2].y);
-  context.strokeStyle = "rgba(54, 48, 35, 0.9)";
-  context.lineWidth = 6;
-  context.stroke();
-  context.beginPath();
-  context.moveTo(gears[0].x, gears[0].y);
-  context.quadraticCurveTo(411, 320, gears[1].x, gears[1].y);
-  context.quadraticCurveTo(703, 318, gears[2].x, gears[2].y);
-  context.strokeStyle = "rgba(186, 157, 97, 0.75)";
-  context.lineWidth = 1.5;
-  context.stroke();
+  for (let index = 0; index < gears.length - 1; index += 1) {
+    drawGearLink(gears[index], gears[index + 1]);
+  }
+  const carillonWheel = { x: 566, y: 373 };
+  const driveGear = gears[Math.floor((gears.length - 1) / 2)];
+  if (driveGear) drawGearLink(driveGear, carillonWheel);
 
-  for (let index = 0; index < acousticGates.length; index += 1) {
-    const gate = acousticGates[index];
+  for (let index = 0; index < gates.length; index += 1) {
+    const gate = gates[index];
     const top = gate.floorY - 108;
     const panelHeight = 82;
     const isActive = index === activePuzzleIndex;
@@ -860,7 +957,7 @@ function drawCarillon(time) {
   context.fill();
   context.restore();
 
-  for (const bell of bells) {
+  for (const bell of getLevelBells()) {
     const ringing = bell.ringTime > 0;
     const resultColor =
       bell.result === "incorrect"
@@ -1056,6 +1153,7 @@ function drawEnvironment(time) {
   drawWalkablePlatforms();
   drawAcousticMechanisms(animationTime);
   drawCarillon(animationTime);
+  drawTutorialGuide();
   drawRain(animationTime);
 }
 
@@ -1152,6 +1250,7 @@ function closePanel(panel) {
 }
 
 function startGame() {
+  completionScreen.hidden = true;
   document.getElementById("game-level").textContent = selectedLevel;
   player.x = 76;
   player.y = GROUND_Y;
@@ -1170,6 +1269,9 @@ function startGame() {
   puzzleStep = 0;
   puzzleStatus = "ready";
   puzzleStatusTime = 0;
+  tutorialProgress.walked = false;
+  tutorialProgress.jumped = false;
+  tutorialProgress.rang = false;
   bells.forEach((bell) => {
     bell.ringTime = 0;
     bell.result = "ready";
@@ -1186,6 +1288,25 @@ function startGame() {
   gameScreen.hidden = false;
   isPlaying = true;
   canvas.focus({ preventScroll: true });
+}
+
+function finishLevel() {
+  isPlaying = false;
+  keys.clear();
+  jumpQueued = false;
+  pointer.active = false;
+  const isTutorial = selectedLevel === TUTORIAL_LEVEL;
+  document.getElementById("completion-eyebrow").textContent = isTutorial
+    ? "LESSON COMPLETE"
+    : "PATH COMPLETE";
+  document.getElementById("completion-title").textContent = isTutorial
+    ? "You found the harmony."
+    : "The carillon sings.";
+  document.getElementById("completion-message").textContent = isTutorial
+    ? "You walked, jumped, played the C major chord, and opened your first acoustic gate."
+    : "Every chord is complete, and all the acoustic gates stand open.";
+  completionScreen.hidden = false;
+  document.getElementById("completion-replay").focus();
 }
 
 function updateSoundControls() {
@@ -1261,6 +1382,15 @@ soundButtons.forEach((button) => {
 soundSwitch.addEventListener("click", () => setSoundEnabled(!soundEnabled));
 
 document.getElementById("play-button").addEventListener("click", startGame);
+document.getElementById("completion-replay").addEventListener("click", () => {
+  startGame();
+});
+document.getElementById("completion-levels").addEventListener("click", () => {
+  completionScreen.hidden = true;
+  gameScreen.hidden = true;
+  menuScreen.hidden = false;
+  showPanel("levels-panel", document.getElementById("play-button"));
+});
 document.getElementById("back-button").addEventListener("click", () => {
   isPlaying = false;
   pointer.active = false;
@@ -1278,6 +1408,7 @@ document.querySelectorAll("[data-panel]").forEach((button) => {
 
 document.querySelectorAll(".panel-backdrop").forEach((panel) => {
   panel.addEventListener("click", (event) => {
+    if (panel === completionScreen) return;
     if (event.target === panel || event.target.closest(".dialog-close")) {
       closePanel(panel);
     }
@@ -1287,6 +1418,8 @@ document.querySelectorAll(".panel-backdrop").forEach((panel) => {
 document.querySelectorAll(".level-card").forEach((button) => {
   button.addEventListener("click", () => {
     selectedLevel = button.dataset.level;
+    document.getElementById("menu-scene-title").textContent =
+      `${button.querySelector(".level-card__number").textContent} — ${selectedLevel}`;
     document.querySelectorAll(".level-card").forEach((card) => {
       card.classList.toggle("is-selected", card === button);
     });
@@ -1308,7 +1441,7 @@ updateSoundControls();
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape") {
     const openPanel = document.querySelector(".panel-backdrop:not([hidden])");
-    if (openPanel) closePanel(openPanel);
+    if (openPanel && openPanel !== completionScreen) closePanel(openPanel);
   }
   if (
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyE"].includes(event.code) &&
@@ -1398,6 +1531,12 @@ function gameLoop(currentTime) {
   if (isPlaying) {
     updatePlayer(deltaTime);
     updateAcousticMechanisms(deltaTime);
+    if (
+      activePuzzleIndex >= getLevelPuzzles().length &&
+      getLevelGates().every((gate) => gate.openProgress >= 0.985)
+    ) {
+      finishLevel();
+    }
     render();
   }
   requestAnimationFrame(gameLoop);
