@@ -52,6 +52,12 @@
               <span>Level selection</span>
               <span class="menu-button__arrow" aria-hidden="true">↗</span>
             </button>
+            <button class="menu-button" data-panel="achievements-panel">
+              <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">✧</span>
+              <span>Achievements &amp; rewards</span>
+              <span class="menu-button__summary" id="achievement-count">0 / 10</span>
+              <span class="menu-button__arrow" aria-hidden="true">↗</span>
+            </button>
             <button class="menu-button" data-panel="help-panel">
               <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">?</span>
               <span>How to play</span>
@@ -139,7 +145,7 @@
         <button class="dialog-close" type="button" aria-label="Close">×</button>
         <p class="eyebrow"><span class="eyebrow__line"></span> CHOOSE YOUR PATH</p>
         <h2 id="levels-title">A place to begin.</h2>
-        <p class="dialog-intro">Each path has its own kind of quiet.</p>
+        <p class="dialog-intro">Unlock the five carillon levels as you progress. Scenic paths are always open.</p>
         <div class="level-list">
           <button class="level-card is-selected" data-level="THE CARILLON LESSON">
             <span class="level-card__number">00</span>
@@ -195,6 +201,26 @@
       </div>
     </section>
 
+    <section class="panel-backdrop" id="achievements-panel" aria-labelledby="achievements-title" hidden>
+      <div class="dialog-card dialog-card--achievements" role="dialog" aria-modal="true" aria-labelledby="achievements-title">
+        <button class="dialog-close" type="button" aria-label="Close">×</button>
+        <p class="eyebrow"><span class="eyebrow__line"></span> YOUR JOURNEY</p>
+        <h2 id="achievements-title">Keepsakes from the rain.</h2>
+        <p class="dialog-intro">Solve harmonies and complete paths to collect rewards.</p>
+        <div class="achievement-progress">
+          <div class="achievement-progress__labels">
+            <strong id="core-unlock-count">1 / 5</strong>
+            <span>carillon levels unlocked</span>
+          </div>
+          <div class="achievement-progress__track" role="progressbar" aria-label="Carillon levels unlocked" aria-valuemin="0" aria-valuemax="5" aria-valuenow="1">
+            <span id="core-unlock-fill"></span>
+          </div>
+        </div>
+        <p class="progress-storage-notice" id="progress-storage-notice" role="status"></p>
+        <div class="achievement-list" id="achievement-list" role="list"></div>
+      </div>
+    </section>
+
     <section class="panel-backdrop pause-screen" id="pause-screen" aria-labelledby="pause-title" hidden>
       <div class="dialog-card dialog-card--pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <p class="eyebrow"><span class="eyebrow__line"></span> A MOMENT OF STILLNESS</p>
@@ -223,6 +249,7 @@
         <p class="eyebrow"><span class="eyebrow__line"></span> <span id="completion-eyebrow">PATH COMPLETE</span></p>
         <h2 id="completion-title">Harmony restored.</h2>
         <p class="dialog-intro" id="completion-message">The bells have found their way home.</p>
+        <p class="completion-reward" id="completion-reward" hidden></p>
         <div class="main-menu completion-actions">
           <button class="menu-button menu-button--primary" id="completion-replay" type="button">
             <span class="menu-button__icon" aria-hidden="true">↻</span>
@@ -248,6 +275,7 @@
           <p><span>03</span><strong>Build</strong> each chord by playing the highlighted notes in order. A wrong note resets it; a complete chord opens its gate and activates the next ring.</p>
           <p><span>04</span><strong>Ring</strong> a nearby bell with <kbd>E</kbd>, or click a bell directly.</p>
           <p><span>05</span><strong>Listen</strong> to tuned bells, rain, and flowing water with sound on.</p>
+          <p><span>06</span><strong>Collect</strong> keepsakes by solving puzzles and completing paths. Finishing each carillon level opens the next; progress is saved in this browser.</p>
         </div>
       </div>
     </section>

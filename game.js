@@ -14,6 +14,70 @@ const MEDIUM_LEVEL = "THE INTERLOCKED CROSSING";
 const FLOOD_LEVEL = "THE FLOODGATE BASIN";
 const HARD_LEVEL = "THE RAINSONG CONFLUENCE";
 const FINAL_LEVEL = "THE MONSOON CROWN";
+const STORY_LEVELS = [TUTORIAL_LEVEL, MEDIUM_LEVEL, FLOOD_LEVEL, HARD_LEVEL, FINAL_LEVEL];
+const OPTIONAL_LEVELS = [
+  "THE WOODLAND EDGE",
+  "THE STONE BRIDGE",
+  "THE LANTERN GROVE",
+  "THE PADDY TERRACES",
+  "THE WATERFALL PASS",
+];
+const PROGRESS_STORAGE_KEY = "monsoon-carillon.progress.v1";
+const LEVEL_REWARDS = {
+  [TUTORIAL_LEVEL]: { title: "Carillon Initiate", reward: "Rainseed medallion" },
+  [MEDIUM_LEVEL]: { title: "Linked by Song", reward: "Twin-gate pin" },
+  [FLOOD_LEVEL]: { title: "Keeper of the Basin", reward: "Waterkeeper's reed" },
+  [HARD_LEVEL]: { title: "Ridge Resonance", reward: "Echo lantern" },
+  [FINAL_LEVEL]: { title: "Crown of the Monsoon", reward: "Carillon crown crest" },
+};
+const ACHIEVEMENTS = [
+  {
+    id: "first-trail",
+    title: "First Footsteps",
+    description: "Complete any path.",
+    reward: "Wayfinder's token",
+    type: "first-completion",
+  },
+  {
+    id: "first-harmony",
+    title: "First Harmony",
+    description: "Solve your first distinct carillon puzzle.",
+    reward: "Tuning-stone badge",
+    type: "puzzles",
+    target: 1,
+  },
+  {
+    id: "five-harmonies",
+    title: "Chord Collector",
+    description: "Solve five distinct carillon puzzles.",
+    reward: "Five-note charm",
+    type: "puzzles",
+    target: 5,
+  },
+  {
+    id: "thirteen-harmonies",
+    title: "The Complete Songbook",
+    description: "Solve all thirteen puzzles across the five carillon levels.",
+    reward: "Golden carillon",
+    type: "core-puzzles",
+    target: 13,
+  },
+  ...STORY_LEVELS.map((level, index) => ({
+    id: `level-${index + 1}`,
+    title: LEVEL_REWARDS[level].title,
+    description: `Complete ${level.toLowerCase()}.`,
+    reward: LEVEL_REWARDS[level].reward,
+    type: "level",
+    level,
+  })),
+  {
+    id: "all-levels-unlocked",
+    title: "The Valley Opens",
+    description: "Unlock all five carillon levels.",
+    reward: "Atlas of the Monsoon",
+    type: "all-levels",
+  },
+];
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
@@ -154,6 +218,7 @@ const LEVEL_SCENES = {
   "THE PADDY TERRACES": { seed: 47, mistOffset: 14 },
   "THE WATERFALL PASS": { seed: 61, mistOffset: -34 },
 };
+const progressState = loadProgress();
 const GROUND_Y = 510;
 const PLATFORM_GRAVITY = 1450;
 const walkablePlatforms = [
@@ -351,6 +416,259 @@ const stormDrops = Array.from({ length: 360 }, (_, index) => ({
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
+}
+
+function createDefaultProgress() {
+  return {
+    unlockedLevels: [TUTORIAL_LEVEL, ...OPTIONAL_LEVELS],
+    completedLevels: [],
+    solvedPuzzles: [],
+    earnedAchievements: [],
+  };
+}
+
+function reportProgressStorageError(action, error) {
+  console.error(`Unable to ${action} Monsoon Carillon progress.`, error);
+  const notice = document.getElementById("progress-storage-notice");
+  if (notice) {
+    const verb = action === "load" ? "loaded" : "saved";
+    notice.textContent = `Progress could not be ${verb} in this browser session.`;
+  }
+}
+
+function loadProgress() {
+  try {
+    const saved = localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!saved) return createDefaultProgress();
+
+    const parsed = JSON.parse(saved);
+    if (
+      parsed.version !== 1 ||
+      !Array.isArray(parsed.unlockedLevels) ||
+      !Array.isArray(parsed.completedLevels) ||
+      !Array.isArray(parsed.solvedPuzzles) ||
+      !Array.isArray(parsed.earnedAchievements)
+    ) {
+      throw new Error("Saved progress has an unsupported format.");
+    }
+
+    const validLevels = new Set(Object.keys(LEVEL_SCENES));
+    const validAchievements = new Set(ACHIEVEMENTS.map((achievement) => achievement.id));
+    const progress = {
+      unlockedLevels: [...new Set(parsed.unlockedLevels.filter((level) => validLevels.has(level)))],
+      completedLevels: [...new Set(parsed.completedLevels.filter((level) => validLevels.has(level)))],
+      solvedPuzzles: [...new Set(parsed.solvedPuzzles.filter((puzzle) => typeof puzzle === "string"))],
+      earnedAchievements: [...new Set(parsed.earnedAchievements.filter((id) => validAchievements.has(id)))],
+    };
+
+    for (const level of [TUTORIAL_LEVEL, ...OPTIONAL_LEVELS]) {
+      if (!progress.unlockedLevels.includes(level)) progress.unlockedLevels.push(level);
+    }
+    for (let index = 0; index < STORY_LEVELS.length; index += 1) {
+      if (progress.completedLevels.includes(STORY_LEVELS[index])) {
+        if (!progress.unlockedLevels.includes(STORY_LEVELS[index])) {
+          progress.unlockedLevels.push(STORY_LEVELS[index]);
+        }
+        const nextLevel = STORY_LEVELS[index + 1];
+        if (nextLevel && !progress.unlockedLevels.includes(nextLevel)) {
+          progress.unlockedLevels.push(nextLevel);
+        }
+      }
+    }
+    return progress;
+  } catch (error) {
+    reportProgressStorageError("load", error);
+    return createDefaultProgress();
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(
+      PROGRESS_STORAGE_KEY,
+      JSON.stringify({ version: 1, ...progressState }),
+    );
+    const notice = document.getElementById("progress-storage-notice");
+    if (notice) notice.textContent = "";
+  } catch (error) {
+    reportProgressStorageError("save", error);
+  }
+}
+
+function isLevelUnlocked(level) {
+  return OPTIONAL_LEVELS.includes(level) || progressState.unlockedLevels.includes(level);
+}
+
+function isAchievementEarned(achievement) {
+  if (achievement.type === "first-completion") {
+    return progressState.completedLevels.length > 0;
+  }
+  if (achievement.type === "puzzles") {
+    return progressState.solvedPuzzles.length >= achievement.target;
+  }
+  if (achievement.type === "core-puzzles") {
+    return getSolvedStoryPuzzleCount() >= achievement.target;
+  }
+  if (achievement.type === "level") {
+    return progressState.completedLevels.includes(achievement.level);
+  }
+  if (achievement.type === "all-levels") {
+    return STORY_LEVELS.every((level) => progressState.unlockedLevels.includes(level));
+  }
+  return false;
+}
+
+function getSolvedStoryPuzzleCount() {
+  return progressState.solvedPuzzles.filter((puzzleId) =>
+    STORY_LEVELS.includes(puzzleId.slice(0, puzzleId.lastIndexOf(":"))),
+  ).length;
+}
+
+function claimEligibleAchievements() {
+  const newlyEarned = [];
+  for (const achievement of ACHIEVEMENTS) {
+    if (
+      isAchievementEarned(achievement) &&
+      !progressState.earnedAchievements.includes(achievement.id)
+    ) {
+      progressState.earnedAchievements.push(achievement.id);
+      newlyEarned.push(achievement);
+    }
+  }
+  return newlyEarned;
+}
+
+function getAchievementProgress(achievement) {
+  if (achievement.type === "puzzles") {
+    return `${Math.min(progressState.solvedPuzzles.length, achievement.target)} / ${achievement.target} puzzles`;
+  }
+  if (achievement.type === "core-puzzles") {
+    return `${Math.min(getSolvedStoryPuzzleCount(), achievement.target)} / ${achievement.target} puzzles`;
+  }
+  if (achievement.type === "level") {
+    return progressState.completedLevels.includes(achievement.level)
+      ? "PATH COMPLETE"
+      : "COMPLETE THIS PATH";
+  }
+  if (achievement.type === "all-levels") {
+    const unlockedCount = STORY_LEVELS.filter((level) =>
+      progressState.unlockedLevels.includes(level),
+    ).length;
+    return `${unlockedCount} / ${STORY_LEVELS.length} levels unlocked`;
+  }
+  return progressState.completedLevels.length > 0
+    ? "PATH COMPLETE"
+    : "COMPLETE ANY PATH";
+}
+
+function refreshProgressUI() {
+  const unlockedCount = STORY_LEVELS.filter((level) =>
+    progressState.unlockedLevels.includes(level),
+  ).length;
+  const unlockCount = document.getElementById("core-unlock-count");
+  const unlockFill = document.getElementById("core-unlock-fill");
+  const unlockMeter = document.querySelector(".achievement-progress__track");
+  if (unlockCount) unlockCount.textContent = `${unlockedCount} / ${STORY_LEVELS.length}`;
+  if (unlockFill) unlockFill.style.width = `${(unlockedCount / STORY_LEVELS.length) * 100}%`;
+  if (unlockMeter) unlockMeter.setAttribute("aria-valuenow", String(unlockedCount));
+
+  const earnedCount = progressState.earnedAchievements.length;
+  const achievementCount = document.getElementById("achievement-count");
+  if (achievementCount) {
+    achievementCount.textContent = `${earnedCount} / ${ACHIEVEMENTS.length}`;
+  }
+
+  document.querySelectorAll(".level-card").forEach((button) => {
+    const level = button.dataset.level;
+    const isCoreLevel = STORY_LEVELS.includes(level);
+    const isUnlocked = isLevelUnlocked(level);
+    const isComplete = progressState.completedLevels.includes(level);
+    button.disabled = !isUnlocked;
+    button.classList.toggle("is-locked", !isUnlocked);
+    let status = button.querySelector(".level-card__status");
+    if (!status) {
+      status = document.createElement("span");
+      status.className = "level-card__status";
+      status.setAttribute("aria-hidden", "true");
+      button.insertBefore(status, button.querySelector(".level-card__mark"));
+    }
+    status.textContent = !isCoreLevel
+      ? "SCENIC"
+      : !isUnlocked
+        ? "LOCKED"
+        : isComplete
+          ? "COMPLETE"
+          : "OPEN";
+    const mark = button.querySelector(".level-card__mark");
+    if (mark) mark.textContent = isUnlocked ? "↗" : "×";
+  });
+
+  const achievementList = document.getElementById("achievement-list");
+  if (!achievementList) return;
+  achievementList.replaceChildren();
+  for (const achievement of ACHIEVEMENTS) {
+    const earned = progressState.earnedAchievements.includes(achievement.id);
+    const card = document.createElement("article");
+    card.className = `achievement-card${earned ? " is-earned" : ""}`;
+    card.setAttribute("role", "listitem");
+
+    const seal = document.createElement("span");
+    seal.className = "achievement-card__seal";
+    seal.setAttribute("aria-hidden", "true");
+    seal.textContent = earned ? "✦" : "◇";
+
+    const copy = document.createElement("div");
+    copy.className = "achievement-card__copy";
+    const title = document.createElement("h3");
+    title.textContent = achievement.title;
+    const description = document.createElement("p");
+    description.textContent = achievement.description;
+    const reward = document.createElement("p");
+    reward.className = "achievement-card__reward";
+    reward.textContent = `Reward · ${achievement.reward}`;
+    copy.append(title, description, reward);
+
+    const status = document.createElement("span");
+    status.className = "achievement-card__status";
+    status.textContent = earned ? "EARNED" : getAchievementProgress(achievement);
+    card.append(seal, copy, status);
+    achievementList.append(card);
+  }
+}
+
+function recordPuzzleSolved(level, puzzleIndex) {
+  const puzzleId = `${level}:${puzzleIndex}`;
+  if (progressState.solvedPuzzles.includes(puzzleId)) return [];
+  progressState.solvedPuzzles.push(puzzleId);
+  const newlyEarned = claimEligibleAchievements();
+  saveProgress();
+  refreshProgressUI();
+  return newlyEarned;
+}
+
+function recordLevelCompletion() {
+  const newlyCompleted = !progressState.completedLevels.includes(selectedLevel);
+  if (newlyCompleted) {
+    progressState.completedLevels.push(selectedLevel);
+  }
+
+  const storyIndex = STORY_LEVELS.indexOf(selectedLevel);
+  let newlyUnlockedLevel = null;
+  if (storyIndex >= 0) {
+    if (!progressState.unlockedLevels.includes(selectedLevel)) {
+      progressState.unlockedLevels.push(selectedLevel);
+    }
+    const nextLevel = STORY_LEVELS[storyIndex + 1];
+    if (nextLevel && !progressState.unlockedLevels.includes(nextLevel)) {
+      newlyUnlockedLevel = nextLevel;
+      progressState.unlockedLevels.push(newlyUnlockedLevel);
+    }
+  }
+
+  const newlyEarned = claimEligibleAchievements();
+  saveProgress();
+  refreshProgressUI();
+  return { newlyCompleted, newlyUnlockedLevel, newlyEarned };
 }
 
 function spawnSceneParticles(x, y, count, colors, maximumSpeed = 82) {
@@ -676,6 +994,7 @@ function registerPuzzleStrike(bell) {
   puzzleStatusTime = 1.5;
   if (puzzleStep === puzzle.notes.length) {
     puzzleStep = 0;
+    const newlyEarned = recordPuzzleSolved(selectedLevel, activePuzzleIndex);
     const gate = getLevelGates()[activePuzzleIndex];
     gate.openTarget = 1;
     gate.flashTime = 1.15;
@@ -693,6 +1012,7 @@ function registerPuzzleStrike(bell) {
       status: "solved",
       message: `${puzzle.title}  ·  HARMONY COMPLETE`,
       notes: puzzle.chordNotes || puzzle.notes,
+      newlyEarned,
     };
   }
 
@@ -711,7 +1031,10 @@ function strikeBell(bell) {
 
   const result = registerPuzzleStrike(bell);
   bell.result = result.status;
-  bellFeedback = `${result.message}${soundEnabled && bellSoundEnabled ? "" : "  ·  SOUND OFF"}`;
+  const earnedRewards = result.newlyEarned?.length
+    ? `  ·  REWARD  ·  ${result.newlyEarned.map((achievement) => achievement.reward).join(", ")}`
+    : "";
+  bellFeedback = `${result.message}${earnedRewards}${soundEnabled && bellSoundEnabled ? "" : "  ·  SOUND OFF"}`;
   bellFeedbackTime = 1.8;
   updatePuzzleStatus();
   spawnSceneParticles(
@@ -2269,7 +2592,14 @@ function openLevelSelectionFromGame() {
 }
 
 function startGame() {
+  if (!isLevelUnlocked(selectedLevel)) {
+    selectedLevel = TUTORIAL_LEVEL;
+    refreshProgressUI();
+    return;
+  }
+
   completionScreen.hidden = true;
+  document.getElementById("completion-reward").hidden = true;
   pauseScreen.hidden = true;
   completionScreen.classList.remove("is-victory", "is-failure");
   isPaused = false;
@@ -2353,6 +2683,25 @@ function finishLevel() {
   keys.clear();
   jumpQueued = false;
   pointer.active = false;
+  const completion = recordLevelCompletion();
+  const completionReward = document.getElementById("completion-reward");
+  const levelReward = LEVEL_REWARDS[selectedLevel];
+  const rewardMessages = [];
+  if (levelReward) {
+    rewardMessages.push(
+      `${completion.newlyCompleted ? "NEW KEEPSAKE" : "KEEPSAKE"} · ${levelReward.reward}`,
+    );
+  }
+  if (completion.newlyUnlockedLevel) {
+    rewardMessages.push(`NEXT LEVEL OPEN · ${completion.newlyUnlockedLevel}`);
+  }
+  for (const achievement of completion.newlyEarned) {
+    if (achievement.type !== "level") {
+      rewardMessages.push(`ACHIEVEMENT · ${achievement.title} · ${achievement.reward}`);
+    }
+  }
+  completionReward.textContent = rewardMessages.join("  /  ") || "SCENIC PATH COMPLETE";
+  completionReward.hidden = false;
   if (selectedLevel === FINAL_LEVEL) {
     const reducedMotion = document.documentElement.classList.contains("reduce-motion");
     victoryAnimation = { elapsed: 0, duration: reducedMotion ? 1.8 : 5.2 };
@@ -2497,6 +2846,7 @@ function failFloodLevel() {
         : "The flood reached the terraces before all three sluices were opened. Try again and keep moving to higher ground.";
   completionScreen.classList.remove("is-victory");
   completionScreen.classList.add("is-failure");
+  document.getElementById("completion-reward").hidden = true;
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus({ preventScroll: true });
 }
@@ -2660,7 +3010,10 @@ document.getElementById("back-button").addEventListener("click", () => {
 });
 
 document.querySelectorAll("[data-panel]").forEach((button) => {
-  button.addEventListener("click", () => showPanel(button.dataset.panel, button));
+  button.addEventListener("click", () => {
+    if (button.dataset.panel === "achievements-panel") refreshProgressUI();
+    showPanel(button.dataset.panel, button);
+  });
 });
 
 document.querySelectorAll(".panel-backdrop").forEach((panel) => {
@@ -2678,6 +3031,7 @@ document.querySelectorAll(".panel-backdrop").forEach((panel) => {
 
 document.querySelectorAll(".level-card").forEach((button) => {
   button.addEventListener("click", () => {
+    if (!isLevelUnlocked(button.dataset.level)) return;
     selectedLevel = button.dataset.level;
     document.getElementById("menu-scene-title").textContent =
       `${button.querySelector(".level-card__number").textContent} — ${selectedLevel}`;
@@ -2699,6 +3053,8 @@ const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)
 motionSwitch.setAttribute("aria-checked", String(prefersReducedMotion));
 document.documentElement.classList.toggle("reduce-motion", prefersReducedMotion);
 updateSoundControls();
+if (claimEligibleAchievements().length > 0) saveProgress();
+refreshProgressUI();
 
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape") {
