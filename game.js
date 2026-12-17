@@ -10,6 +10,7 @@ const soundButtons = [
   document.getElementById("game-sound-toggle"),
 ];
 const TUTORIAL_LEVEL = "THE CARILLON LESSON";
+const MEDIUM_LEVEL = "THE INTERLOCKED CROSSING";
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
@@ -19,6 +20,7 @@ const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const LEVEL_SCENES = {
   "THE CARILLON LESSON": { seed: 11, mistOffset: -8 },
+  "THE INTERLOCKED CROSSING": { seed: 23, mistOffset: 18 },
   "THE WOODLAND EDGE": { seed: 3, mistOffset: 0 },
   "THE STONE BRIDGE": { seed: 17, mistOffset: 28 },
   "THE LANTERN GROVE": { seed: 31, mistOffset: -22 },
@@ -37,11 +39,22 @@ const bells = [
   { x: 439, y: 329, note: "E5", frequency: 659.25, ringTime: 0, resultTime: 0, strikes: 0 },
   { x: 481, y: 329, note: "G5", frequency: 783.99, ringTime: 0, resultTime: 0, strikes: 0 },
   { x: 523, y: 329, note: "C6", frequency: 1046.5, ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 671, y: 329, note: "D5", frequency: 587.33, rack: "secondary", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 713, y: 329, note: "F#5", frequency: 739.99, rack: "secondary", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 755, y: 329, note: "A5", frequency: 880, rack: "secondary", ringTime: 0, resultTime: 0, strikes: 0 },
 ];
 const chordPuzzles = [
   { title: "C MAJOR", notes: ["C5", "E5", "G5"] },
   { title: "OPEN FIFTH", notes: ["C5", "G5", "C6"] },
   { title: "MONSOON CADENCE", notes: ["C5", "E5", "G5", "C6"] },
+];
+const interconnectedPuzzles = [
+  { title: "LOWER C TRIAD", notes: ["C5", "E5", "G5"] },
+  {
+    title: "UPPER D TRIAD",
+    notes: ["G5", "D5", "F#5", "A5"],
+    chordNotes: ["D5", "F#5", "A5"],
+  },
 ];
 const acousticGates = [
   { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
@@ -109,17 +122,25 @@ function clamp(value, minimum, maximum) {
 }
 
 function getLevelBells() {
-  return selectedLevel === TUTORIAL_LEVEL ? bells.slice(0, 3) : bells;
+  if (selectedLevel === TUTORIAL_LEVEL) return bells.slice(0, 3);
+  if (selectedLevel === MEDIUM_LEVEL) {
+    return [...bells.slice(0, 3), ...bells.slice(4, 7)];
+  }
+  return bells.slice(0, 4);
 }
 
 function getLevelPuzzles() {
-  return selectedLevel === TUTORIAL_LEVEL ? chordPuzzles.slice(0, 1) : chordPuzzles;
+  if (selectedLevel === TUTORIAL_LEVEL) return chordPuzzles.slice(0, 1);
+  if (selectedLevel === MEDIUM_LEVEL) return interconnectedPuzzles;
+  return chordPuzzles;
 }
 
 function getLevelGates() {
-  return selectedLevel === TUTORIAL_LEVEL
-    ? acousticGates.slice(0, 1)
-    : acousticGates;
+  if (selectedLevel === TUTORIAL_LEVEL) return acousticGates.slice(0, 1);
+  if (selectedLevel === MEDIUM_LEVEL) {
+    return [acousticGates[0], acousticGates[2]];
+  }
+  return acousticGates;
 }
 
 function pointerPosition(event) {
@@ -232,7 +253,7 @@ function registerPuzzleStrike(bell) {
     return {
       status: "solved",
       message: `${puzzle.title}  ·  HARMONY COMPLETE`,
-      notes: puzzle.notes,
+      notes: puzzle.chordNotes || puzzle.notes,
     };
   }
 
@@ -742,6 +763,50 @@ function drawTutorialGuide() {
   }
 }
 
+function drawInterconnectedGuide() {
+  if (selectedLevel !== MEDIUM_LEVEL) return;
+
+  const x = 650;
+  const y = 16;
+  const width = 294;
+  const firstSolved = activePuzzleIndex > 0;
+  const secondActive = activePuzzleIndex === 1;
+  const rows = [
+    { complete: firstSolved, active: !firstSolved, text: "LOWER  ·  C5 → E5 → G5" },
+    { complete: activePuzzleIndex > 1, active: secondActive, text: "UPPER  ·  G5 → D5 → F#5 → A5" },
+  ];
+
+  context.fillStyle = "rgba(20, 35, 25, 0.84)";
+  context.fillRect(x, y, width, 91);
+  context.strokeStyle = "rgba(205, 184, 131, 0.46)";
+  context.lineWidth = 1;
+  context.strokeRect(x + 0.5, y + 0.5, width - 1, 90);
+  context.fillStyle = "#d4bd86";
+  context.font = "600 9px sans-serif";
+  context.textAlign = "left";
+  context.fillText("THE INTERLOCKED CROSSING", x + 12, y + 16);
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    const rowY = y + 39 + index * 21;
+    const color = row.complete ? "#c8d7aa" : row.active ? "#f0d99e" : "#abb29c";
+    context.beginPath();
+    context.arc(x + 16, rowY - 3, 5, 0, Math.PI * 2);
+    context.fillStyle = row.complete ? "#91aa75" : "rgba(238, 233, 217, 0.08)";
+    context.fill();
+    context.strokeStyle = color;
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = color;
+    context.font = row.active ? "600 10px sans-serif" : "10px sans-serif";
+    context.fillText(row.text, x + 28, rowY);
+  }
+
+  context.fillStyle = "#b8b49f";
+  context.font = "9px sans-serif";
+  context.fillText("Carry the shared G5 between both racks.", x + 12, y + 82);
+}
+
 function drawGear(x, y, radius, rotation, active) {
   context.save();
   context.translate(x, y);
@@ -817,6 +882,9 @@ function drawAcousticMechanisms(time) {
   const carillonWheel = { x: 566, y: 373 };
   const driveGear = gears[Math.floor((gears.length - 1) / 2)];
   if (driveGear) drawGearLink(driveGear, carillonWheel);
+  if (selectedLevel === MEDIUM_LEVEL && gears.length > 1) {
+    drawGearLink(gears[1], { x: 825, y: 412 });
+  }
 
   for (let index = 0; index < gates.length; index += 1) {
     const gate = gates[index];
@@ -888,6 +956,175 @@ function drawAcousticMechanisms(time) {
   }
 }
 
+function drawCarillonBell(bell, beamY) {
+  const ringing = bell.ringTime > 0;
+  const resultColor =
+    bell.result === "incorrect"
+      ? "#df8978"
+      : bell.result === "correct"
+        ? "#c8dfa9"
+        : "#f2d48a";
+  const swing = ringing ? Math.sin((1.25 - bell.ringTime) * 34) * 0.13 : 0;
+
+  context.strokeStyle = "#69583c";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(bell.x, beamY + 8);
+  context.lineTo(bell.x, bell.y - 14);
+  context.stroke();
+
+  context.save();
+  context.translate(bell.x, bell.y);
+  context.rotate(swing);
+  context.fillStyle = "#8b7044";
+  context.beginPath();
+  context.moveTo(-5, -12);
+  context.lineTo(5, -12);
+  context.lineTo(7, -3);
+  context.quadraticCurveTo(10, 5, 14, 8);
+  context.quadraticCurveTo(0, 13, -14, 8);
+  context.quadraticCurveTo(-10, 5, -7, -3);
+  context.closePath();
+  context.fill();
+
+  const bellGradient = context.createLinearGradient(-9, -8, 9, 8);
+  bellGradient.addColorStop(
+    0,
+    bell.resultTime > 0 ? resultColor : ringing ? "#f2d48a" : "#d2b56f",
+  );
+  bellGradient.addColorStop(0.52, "#b08d4e");
+  bellGradient.addColorStop(1, "#755b35");
+  context.fillStyle = bellGradient;
+  context.beginPath();
+  context.moveTo(-5, -12);
+  context.lineTo(5, -12);
+  context.lineTo(7, -3);
+  context.quadraticCurveTo(10, 5, 13, 7);
+  context.quadraticCurveTo(0, 11, -13, 7);
+  context.quadraticCurveTo(-10, 5, -7, -3);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "rgba(255, 236, 184, 0.72)";
+  context.lineWidth = 1;
+  context.stroke();
+
+  context.fillStyle = "#644c2e";
+  context.beginPath();
+  context.ellipse(0, 8, 3, 2, 0, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  if (ringing) {
+    const progress = 1.25 - bell.ringTime;
+    context.strokeStyle =
+      bell.result === "incorrect"
+        ? `rgba(223, 137, 120, ${bell.ringTime / 1.25})`
+        : `rgba(241, 220, 159, ${bell.ringTime / 1.25})`;
+    context.lineWidth = 1.5;
+    for (let side = -1; side <= 1; side += 2) {
+      context.beginPath();
+      context.arc(
+        bell.x + side * (11 + progress * 9),
+        bell.y - 2,
+        9 + progress * 6,
+        side < 0 ? -0.85 : Math.PI + 0.85,
+        side < 0 ? 0.85 : Math.PI - 0.85,
+      );
+      context.stroke();
+    }
+
+    context.fillStyle = "#f4e7c2";
+    context.font = "italic 15px Georgia, serif";
+    context.textAlign = "center";
+    context.fillText(
+      bell.note,
+      bell.x + Math.sin(progress * 9) * 7,
+      bell.y - 19 - progress * 21,
+    );
+  }
+
+  context.fillStyle = "#f1dfb3";
+  context.font = "9px sans-serif";
+  context.textAlign = "center";
+  context.fillText(bell.note, bell.x, bell.y + 24);
+}
+
+function drawSecondaryCarillon(time) {
+  const beamX = 612;
+  const beamY = 279;
+  const beamWidth = 202;
+  const floorY = 435;
+
+  context.fillStyle = "#493f2e";
+  context.fillRect(beamX + 5, beamY + 5, beamWidth, 8);
+  context.fillStyle = "#92754a";
+  context.fillRect(beamX, beamY, beamWidth, 8);
+  context.fillStyle = "#c2a56b";
+  context.fillRect(beamX + 3, beamY + 1, beamWidth - 6, 2);
+
+  for (const postX of [beamX + 7, beamX + beamWidth - 13]) {
+    const height = floorY - beamY - 7;
+    context.fillStyle = "#594832";
+    context.fillRect(postX, beamY + 7, 7, height);
+    context.fillStyle = "#a18858";
+    context.fillRect(postX + 2, beamY + 8, 2, height - 3);
+  }
+
+  context.strokeStyle = "#6e5838";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(beamX + 13, beamY + 96);
+  context.lineTo(beamX + 54, beamY + 12);
+  context.moveTo(beamX + beamWidth - 13, beamY + 96);
+  context.lineTo(beamX + beamWidth - 54, beamY + 12);
+  context.stroke();
+
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(814, 397);
+  context.bezierCurveTo(821, 402, 835, 407, 850, 414);
+  context.strokeStyle = "#786e53";
+  context.lineWidth = 12;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(814, 397);
+  context.bezierCurveTo(821, 402, 835, 407, 850, 414);
+  context.strokeStyle = "rgba(151, 188, 165, 0.9)";
+  context.lineWidth = 5;
+  context.stroke();
+
+  const secondGate = getLevelGates()[1];
+  const turning =
+    getLevelBells().some((bell) => bell.rack === "secondary" && bell.ringTime > 0) ||
+    (secondGate && secondGate.openTarget > 0 && secondGate.openProgress < 0.99);
+  context.save();
+  context.translate(825, 412);
+  if (turning && !document.documentElement.classList.contains("reduce-motion")) {
+    context.rotate(time * 1.4);
+  }
+  context.strokeStyle = "#574631";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.arc(0, 0, 14, 0, Math.PI * 2);
+  context.stroke();
+  context.strokeStyle = "#c0a36a";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(0, 0, 10, 0, Math.PI * 2);
+  for (let spoke = 0; spoke < 8; spoke += 1) {
+    const angle = (spoke / 8) * Math.PI * 2;
+    context.moveTo(Math.cos(angle) * 3, Math.sin(angle) * 3);
+    context.lineTo(Math.cos(angle) * 11, Math.sin(angle) * 11);
+  }
+  context.stroke();
+  context.fillStyle = "#e0c47e";
+  context.beginPath();
+  context.arc(0, 0, 3.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
 function drawCarillon(time) {
   const beamX = 359;
   const beamY = 279;
@@ -933,7 +1170,7 @@ function drawCarillon(time) {
 
   context.save();
   context.translate(566, 373);
-  if (bells.some((bell) => bell.ringTime > 0)) {
+  if (getLevelBells().some((bell) => bell.ringTime > 0)) {
     context.rotate(time * 1.4);
   }
   context.strokeStyle = "#574631";
@@ -957,93 +1194,12 @@ function drawCarillon(time) {
   context.fill();
   context.restore();
 
+  if (selectedLevel === MEDIUM_LEVEL) {
+    drawSecondaryCarillon(time);
+  }
+
   for (const bell of getLevelBells()) {
-    const ringing = bell.ringTime > 0;
-    const resultColor =
-      bell.result === "incorrect"
-        ? "#df8978"
-        : bell.result === "correct"
-          ? "#c8dfa9"
-          : "#f2d48a";
-    const swing = ringing ? Math.sin((1.25 - bell.ringTime) * 34) * 0.13 : 0;
-
-    context.strokeStyle = "#69583c";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(bell.x, beamY + 8);
-    context.lineTo(bell.x, bell.y - 14);
-    context.stroke();
-
-    context.save();
-    context.translate(bell.x, bell.y);
-    context.rotate(swing);
-    context.fillStyle = "#8b7044";
-    context.beginPath();
-    context.moveTo(-5, -12);
-    context.lineTo(5, -12);
-    context.lineTo(7, -3);
-    context.quadraticCurveTo(10, 5, 14, 8);
-    context.quadraticCurveTo(0, 13, -14, 8);
-    context.quadraticCurveTo(-10, 5, -7, -3);
-    context.closePath();
-    context.fill();
-
-    const bellGradient = context.createLinearGradient(-9, -8, 9, 8);
-    bellGradient.addColorStop(
-      0,
-      bell.resultTime > 0 ? resultColor : ringing ? "#f2d48a" : "#d2b56f",
-    );
-    bellGradient.addColorStop(0.52, "#b08d4e");
-    bellGradient.addColorStop(1, "#755b35");
-    context.fillStyle = bellGradient;
-    context.beginPath();
-    context.moveTo(-5, -12);
-    context.lineTo(5, -12);
-    context.lineTo(7, -3);
-    context.quadraticCurveTo(10, 5, 13, 7);
-    context.quadraticCurveTo(0, 11, -13, 7);
-    context.quadraticCurveTo(-10, 5, -7, -3);
-    context.closePath();
-    context.fill();
-    context.strokeStyle = "rgba(255, 236, 184, 0.72)";
-    context.lineWidth = 1;
-    context.stroke();
-
-    context.fillStyle = "#644c2e";
-    context.beginPath();
-    context.ellipse(0, 8, 3, 2, 0, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
-
-    if (ringing) {
-      const progress = 1.25 - bell.ringTime;
-      context.strokeStyle =
-        bell.result === "incorrect"
-          ? `rgba(223, 137, 120, ${bell.ringTime / 1.25})`
-          : `rgba(241, 220, 159, ${bell.ringTime / 1.25})`;
-      context.lineWidth = 1.5;
-      for (let side = -1; side <= 1; side += 2) {
-        context.beginPath();
-        context.arc(
-          bell.x + side * (11 + progress * 9),
-          bell.y - 2,
-          9 + progress * 6,
-          side < 0 ? -0.85 : Math.PI + 0.85,
-          side < 0 ? 0.85 : Math.PI - 0.85,
-        );
-        context.stroke();
-      }
-
-      context.fillStyle = "#f4e7c2";
-      context.font = "italic 15px Georgia, serif";
-      context.textAlign = "center";
-      context.fillText(bell.note, bell.x + Math.sin(progress * 9) * 7, bell.y - 19 - progress * 21);
-    }
-
-    context.fillStyle = "#f1dfb3";
-    context.font = "9px sans-serif";
-    context.textAlign = "center";
-    context.fillText(bell.note, bell.x, bell.y + 24);
+    drawCarillonBell(bell, beamY);
   }
 
   const nearbyBell = getNearbyBell();
@@ -1154,6 +1310,7 @@ function drawEnvironment(time) {
   drawAcousticMechanisms(animationTime);
   drawCarillon(animationTime);
   drawTutorialGuide();
+  drawInterconnectedGuide();
   drawRain(animationTime);
 }
 
