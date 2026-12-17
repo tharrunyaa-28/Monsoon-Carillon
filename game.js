@@ -27,11 +27,127 @@ const motionSwitch = document.querySelector(".motion-switch");
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const LEVEL_SCENES = {
-  "THE CARILLON LESSON": { seed: 11, mistOffset: -8 },
-  "THE INTERLOCKED CROSSING": { seed: 23, mistOffset: 18 },
-  "THE FLOODGATE BASIN": { seed: 37, mistOffset: -16 },
-  "THE RAINSONG CONFLUENCE": { seed: 53, mistOffset: 8 },
-  "THE MONSOON CROWN": { seed: 71, mistOffset: -12 },
+  "THE CARILLON LESSON": {
+    seed: 11,
+    mistOffset: -8,
+    sky: ["#a6b0a1", "#718571", "#294634"],
+    glow: "rgba(224, 199, 139, 0.3)",
+    mountains: [
+      { points: [[0, 270], [120, 194], [230, 238], [365, 127], [500, 229], [635, 161], [800, 234], [960, 181]], color: "#879282" },
+      { points: [[0, 310], [115, 245], [230, 280], [360, 185], [505, 272], [635, 215], [790, 274], [960, 229]], color: "#5b755c" },
+    ],
+    snowcaps: [],
+    falls: [{ x: 790, top: 169, height: 194, width: 23 }],
+    land: [[0, 301], [180, 271], [348, 301], [530, 333], [704, 294], [837, 272], [960, 306]],
+    terraces: { firstY: 308, gap: 47, height: 42, colors: ["#375b3d", "#426b43", "#33573b", "#4b7145", "#365b3d"] },
+    trees: [
+      { x: 62, y: 354, scale: 1.3, kind: "broadleaf", color: "#294632" },
+      { x: 137, y: 328, scale: 0.82, kind: "bamboo", color: "#486443" },
+      { x: 898, y: 353, scale: 1.36, kind: "broadleaf", color: "#253e2e" },
+      { x: 828, y: 330, scale: 0.8, kind: "bamboo", color: "#3c5a3b" },
+    ],
+  },
+  "THE INTERLOCKED CROSSING": {
+    seed: 23,
+    mistOffset: 18,
+    sky: ["#9da9a7", "#687c76", "#263f36"],
+    glow: "rgba(195, 207, 176, 0.22)",
+    mountains: [
+      { points: [[0, 284], [92, 207], [188, 242], [302, 113], [408, 220], [523, 147], [650, 246], [770, 126], [882, 220], [960, 174]], color: "#77877f" },
+      { points: [[0, 320], [104, 247], [215, 287], [327, 177], [439, 272], [565, 199], [692, 287], [808, 187], [930, 266], [960, 254]], color: "#4e6a58" },
+    ],
+    snowcaps: [],
+    falls: [
+      { x: 308, top: 145, height: 183, width: 25 },
+      { x: 776, top: 157, height: 205, width: 30 },
+    ],
+    land: [[0, 303], [150, 282], [320, 316], [480, 294], [650, 320], [810, 282], [960, 306]],
+    terraces: { firstY: 307, gap: 46, height: 43, colors: ["#315745", "#477456", "#356047", "#537b52", "#3b6647"] },
+    trees: [
+      { x: 42, y: 357, scale: 1.36, kind: "pine", color: "#29493b" },
+      { x: 112, y: 340, scale: 0.92, kind: "bamboo", color: "#3e6546" },
+      { x: 884, y: 358, scale: 1.42, kind: "pine", color: "#253e34" },
+      { x: 822, y: 338, scale: 0.92, kind: "broadleaf", color: "#3c6344" },
+    ],
+  },
+  "THE FLOODGATE BASIN": {
+    seed: 37,
+    mistOffset: -16,
+    sky: ["#929e9b", "#61766d", "#263e32"],
+    glow: "rgba(176, 201, 188, 0.2)",
+    mountains: [
+      { points: [[0, 233], [110, 178], [232, 222], [353, 154], [480, 203], [608, 159], [734, 221], [850, 170], [960, 226]], color: "#7b8880" },
+      { points: [[0, 290], [115, 245], [244, 270], [360, 218], [480, 256], [600, 211], [730, 275], [844, 225], [960, 274]], color: "#526c58" },
+    ],
+    snowcaps: [],
+    falls: [
+      { x: 151, top: 189, height: 151, width: 27 },
+      { x: 811, top: 183, height: 166, width: 31 },
+    ],
+    land: [[0, 289], [160, 309], [320, 331], [480, 340], [640, 331], [800, 307], [960, 288]],
+    terraces: { firstY: 309, gap: 46, height: 43, colors: ["#315047", "#3d6652", "#2f5949", "#47725a", "#345846"] },
+    trees: [
+      { x: 52, y: 359, scale: 1.34, kind: "bamboo", color: "#315241" },
+      { x: 124, y: 347, scale: 0.87, kind: "broadleaf", color: "#41664a" },
+      { x: 906, y: 360, scale: 1.38, kind: "bamboo", color: "#294738" },
+      { x: 836, y: 342, scale: 0.86, kind: "broadleaf", color: "#3c6147" },
+    ],
+  },
+  "THE RAINSONG CONFLUENCE": {
+    seed: 53,
+    mistOffset: 8,
+    sky: ["#798b8d", "#506b66", "#20392f"],
+    glow: "rgba(193, 195, 154, 0.17)",
+    mountains: [
+      { points: [[0, 282], [98, 187], [203, 229], [325, 102], [433, 221], [548, 136], [668, 231], [785, 97], [897, 210], [960, 150]], color: "#687b76" },
+      { points: [[0, 318], [102, 248], [218, 278], [339, 176], [455, 271], [570, 190], [690, 279], [803, 166], [915, 259], [960, 239]], color: "#405e50" },
+    ],
+    snowcaps: [
+      [[325, 102], [298, 139], [325, 129], [348, 151], [359, 135]],
+      [[785, 97], [757, 136], [786, 123], [810, 149], [821, 127]],
+    ],
+    falls: [
+      { x: 330, top: 139, height: 204, width: 29 },
+      { x: 782, top: 134, height: 218, width: 34 },
+      { x: 600, top: 181, height: 141, width: 19 },
+    ],
+    land: [[0, 306], [160, 276], [330, 309], [480, 333], [640, 300], [800, 321], [960, 291]],
+    terraces: { firstY: 310, gap: 46, height: 43, colors: ["#2f5040", "#3c6246", "#2d513d", "#476a43", "#34583e"] },
+    trees: [
+      { x: 38, y: 362, scale: 1.48, kind: "pine", color: "#203c31" },
+      { x: 120, y: 345, scale: 1.02, kind: "broadleaf", color: "#31563b" },
+      { x: 911, y: 363, scale: 1.48, kind: "pine", color: "#1d382d" },
+      { x: 830, y: 344, scale: 1, kind: "bamboo", color: "#34583a" },
+    ],
+  },
+  "THE MONSOON CROWN": {
+    seed: 71,
+    mistOffset: -12,
+    sky: ["#a7b0ac", "#6f8176", "#2a4535"],
+    glow: "rgba(231, 221, 185, 0.23)",
+    mountains: [
+      { points: [[0, 286], [104, 229], [209, 250], [318, 100], [431, 217], [542, 87], [658, 217], [769, 111], [875, 226], [960, 169]], color: "#89938a" },
+      { points: [[0, 324], [104, 268], [216, 293], [326, 177], [438, 281], [550, 160], [668, 282], [780, 190], [889, 285], [960, 237]], color: "#536c58" },
+    ],
+    snowcaps: [
+      [[318, 100], [288, 141], [316, 126], [338, 151], [350, 130]],
+      [[542, 87], [510, 132], [539, 116], [563, 143], [576, 119]],
+      [[769, 111], [741, 149], [767, 136], [790, 157], [802, 137]],
+    ],
+    falls: [
+      { x: 323, top: 137, height: 216, width: 28 },
+      { x: 546, top: 125, height: 233, width: 34 },
+      { x: 774, top: 146, height: 205, width: 27 },
+    ],
+    land: [[0, 307], [160, 286], [320, 317], [480, 299], [640, 319], [800, 282], [960, 304]],
+    terraces: { firstY: 309, gap: 46, height: 43, colors: ["#355b40", "#47724a", "#33583a", "#4e7745", "#385e3d"] },
+    trees: [
+      { x: 34, y: 363, scale: 1.53, kind: "broadleaf", color: "#213b2d" },
+      { x: 111, y: 347, scale: 1.03, kind: "pine", color: "#2b4a36" },
+      { x: 918, y: 364, scale: 1.52, kind: "broadleaf", color: "#1f392b" },
+      { x: 838, y: 347, scale: 1.05, kind: "pine", color: "#304f37" },
+    ],
+  },
   "THE WOODLAND EDGE": { seed: 3, mistOffset: 0 },
   "THE STONE BRIDGE": { seed: 17, mistOffset: 28 },
   "THE LANTERN GROVE": { seed: 31, mistOffset: -22 },
@@ -819,23 +935,56 @@ function drawMountain(points, color) {
   context.fill();
 }
 
-function drawTree(x, baseY, scale, color, trunkColor) {
+function drawTree(x, baseY, scale, color, trunkColor, kind = "broadleaf") {
   context.save();
   context.translate(x, baseY);
   context.scale(scale, scale);
   context.fillStyle = trunkColor;
-  context.fillRect(-5, -55, 10, 58);
-  context.fillStyle = color;
-  context.beginPath();
-  context.ellipse(0, -68, 28, 35, 0, 0, Math.PI * 2);
-  context.ellipse(-17, -48, 20, 26, -0.5, 0, Math.PI * 2);
-  context.ellipse(17, -48, 20, 27, 0.5, 0, Math.PI * 2);
-  context.fill();
+  if (kind === "pine") {
+    context.fillRect(-4, -67, 8, 70);
+    context.fillStyle = color;
+    for (let layer = 0; layer < 3; layer += 1) {
+      const top = -91 + layer * 21;
+      context.beginPath();
+      context.moveTo(0, top);
+      context.lineTo(-27 + layer * 5, top + 39);
+      context.lineTo(27 - layer * 5, top + 39);
+      context.closePath();
+      context.fill();
+    }
+  } else if (kind === "bamboo") {
+    for (let stalk = -1; stalk <= 1; stalk += 1) {
+      const offset = stalk * 12;
+      context.fillRect(offset - 3, -79 + Math.abs(stalk) * 9, 6, 82 - Math.abs(stalk) * 9);
+      context.fillStyle = "rgba(201, 190, 128, 0.72)";
+      for (let node = -67 + Math.abs(stalk) * 9; node < -5; node += 21) {
+        context.fillRect(offset - 4, node, 8, 2);
+      }
+      context.fillStyle = color;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(offset, -54);
+      context.lineTo(offset - 21, -67);
+      context.moveTo(offset, -38);
+      context.lineTo(offset + 22, -52);
+      context.moveTo(offset, -70);
+      context.lineTo(offset + 15, -83);
+      context.strokeStyle = color;
+      context.stroke();
+    }
+  } else {
+    context.fillRect(-5, -55, 10, 58);
+    context.fillStyle = color;
+    context.beginPath();
+    context.ellipse(0, -68, 28, 35, 0, 0, Math.PI * 2);
+    context.ellipse(-17, -48, 20, 26, -0.5, 0, Math.PI * 2);
+    context.ellipse(17, -48, 20, 27, 0.5, 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
 }
 
-function drawTerrace(y, height, index) {
-  const greens = ["#375b3d", "#426b43", "#33573b", "#4b7145", "#365b3d"];
+function drawTerrace(y, height, index, colors) {
   const topCurve = y + ((index % 2) * 8);
   const bottomCurve = topCurve + height;
 
@@ -847,7 +996,7 @@ function drawTerrace(y, height, index) {
   context.quadraticCurveTo(730, bottomCurve + 18, 480, bottomCurve - 3);
   context.quadraticCurveTo(220, bottomCurve - 20, 0, bottomCurve + 7);
   context.closePath();
-  context.fillStyle = greens[index % greens.length];
+  context.fillStyle = colors[index % colors.length];
   context.fill();
 
   context.beginPath();
@@ -867,35 +1016,38 @@ function drawTerrace(y, height, index) {
   context.stroke();
 }
 
-function drawWaterfall() {
-  const water = context.createLinearGradient(748, 143, 768, 362);
+function drawWaterfall(x, top, height, width) {
+  const left = x - width / 2;
+  const right = x + width / 2;
+  const bottom = top + height;
+  const water = context.createLinearGradient(left, top, right, bottom);
   water.addColorStop(0, "rgba(221, 226, 205, 0.8)");
   water.addColorStop(0.55, "rgba(174, 202, 187, 0.72)");
   water.addColorStop(1, "rgba(118, 160, 143, 0.18)");
 
   context.beginPath();
-  context.moveTo(744, 151);
-  context.bezierCurveTo(755, 214, 741, 253, 758, 303);
-  context.bezierCurveTo(766, 326, 751, 343, 766, 370);
-  context.lineTo(789, 370);
-  context.bezierCurveTo(776, 334, 793, 314, 780, 286);
-  context.bezierCurveTo(771, 245, 787, 207, 773, 151);
+  context.moveTo(left, top);
+  context.bezierCurveTo(left + width * 0.45, top + height * 0.27, left - width * 0.3, top + height * 0.52, x - width * 0.12, top + height * 0.72);
+  context.bezierCurveTo(x + width * 0.22, top + height * 0.83, left + width * 0.18, top + height * 0.91, x - width * 0.2, bottom);
+  context.lineTo(x + width * 0.56, bottom);
+  context.bezierCurveTo(x + width * 0.3, top + height * 0.83, right + width * 0.3, top + height * 0.69, x + width * 0.2, top + height * 0.55);
+  context.bezierCurveTo(right - width * 0.25, top + height * 0.31, right + width * 0.2, top + height * 0.16, right, top);
   context.closePath();
   context.fillStyle = water;
   context.fill();
 
   context.strokeStyle = "rgba(245, 240, 218, 0.65)";
-  context.lineWidth = 2;
+  context.lineWidth = Math.max(1.2, width * 0.08);
   for (let index = 0; index < 3; index += 1) {
-    const x = 751 + index * 9;
+    const streakX = left + width * (0.25 + index * 0.25);
     context.beginPath();
-    context.moveTo(x, 170 + index * 13);
-    context.bezierCurveTo(x + 8, 226, x - 5, 266, x + 7, 310);
+    context.moveTo(streakX, top + height * (0.06 + index * 0.05));
+    context.bezierCurveTo(streakX + width * 0.32, top + height * 0.35, streakX - width * 0.2, top + height * 0.65, streakX + width * 0.2, bottom - 8);
     context.stroke();
   }
 
   context.beginPath();
-  context.ellipse(773, 369, 38, 9, 0, 0, Math.PI * 2);
+  context.ellipse(x, bottom, width * 1.55, 9, 0, 0, Math.PI * 2);
   context.fillStyle = "rgba(154, 190, 169, 0.52)";
   context.fill();
 }
@@ -1816,70 +1968,91 @@ function drawEnvironment(time) {
   const scene = LEVEL_SCENES[selectedLevel] || LEVEL_SCENES["THE WOODLAND EDGE"];
   const still = document.documentElement.classList.contains("reduce-motion");
   const animationTime = still ? 0 : time;
+  const mountains = scene.mountains || [
+    { points: [[0, 280], [112, 198], [190, 236], [335, 118], [461, 225], [592, 158], [735, 241], [864, 177], [960, 233]], color: "#738071" },
+    { points: [[0, 309], [108, 244], [214, 275], [352, 185], [474, 269], [608, 207], [731, 269], [835, 218], [960, 280]], color: "#526b54" },
+  ];
+  const terraces = scene.terraces || {
+    firstY: 308,
+    gap: 47,
+    height: 42,
+    colors: ["#375b3d", "#426b43", "#33573b", "#4b7145", "#365b3d"],
+  };
+  const sky = scene.sky || ["#7c897d", "#596d59", "#243c2c"];
+  const trees = scene.trees || [
+    { x: 62, y: 354, scale: 1.3, kind: "broadleaf", color: "#294632" },
+    { x: 137, y: 328, scale: 0.82, kind: "broadleaf", color: "#38593a" },
+    { x: 898, y: 353, scale: 1.36, kind: "broadleaf", color: "#253e2e" },
+    { x: 828, y: 330, scale: 0.8, kind: "broadleaf", color: "#3c5a3b" },
+  ];
   const gradient = context.createLinearGradient(0, 0, 0, VIEW_HEIGHT);
-  gradient.addColorStop(0, "#7c897d");
-  gradient.addColorStop(0.47, "#596d59");
-  gradient.addColorStop(1, "#243c2c");
+  gradient.addColorStop(0, sky[0]);
+  gradient.addColorStop(0.47, sky[1]);
+  gradient.addColorStop(1, sky[2]);
   context.fillStyle = gradient;
   context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
-  const glow = context.createRadialGradient(470, 188, 10, 470, 188, 440);
-  glow.addColorStop(0, "rgba(211, 190, 132, 0.3)");
+  const glowX = 390 + (scene.seed % 8) * 24;
+  const glowY = 166 + (scene.seed % 5) * 12;
+  const glow = context.createRadialGradient(glowX, glowY, 10, glowX, glowY, 440);
+  glow.addColorStop(0, scene.glow || "rgba(211, 190, 132, 0.3)");
   glow.addColorStop(1, "rgba(211, 190, 132, 0)");
   context.fillStyle = glow;
   context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
-  drawCloud(((110 + animationTime * 5 + scene.mistOffset) % 1160) - 100, 91, 1.05, 0.48);
-  drawCloud(((568 + animationTime * 3) % 1180) - 110, 137, 0.72, 0.36);
+  drawCloud(((110 + animationTime * 5 + scene.mistOffset) % 1160) - 100, 77 + (scene.seed % 4) * 12, 1.05, 0.48);
+  drawCloud(((568 + animationTime * 3 + scene.seed * 2) % 1180) - 110, 128 + (scene.seed % 3) * 10, 0.72, 0.36);
 
-  drawMountain(
-    [[0, 280], [112, 198], [190, 236], [335, 118], [461, 225], [592, 158], [735, 241], [864, 177], [960, 233]],
-    "#738071",
-  );
-  drawMountain(
-    [[0, 309], [108, 244], [214, 275], [352, 185], [474, 269], [608, 207], [731, 269], [835, 218], [960, 280]],
-    "#526b54",
-  );
+  for (const mountain of mountains) {
+    drawMountain(mountain.points, mountain.color);
+  }
+  for (const peak of scene.snowcaps || []) {
+    context.beginPath();
+    context.moveTo(peak[0][0], peak[0][1]);
+    for (let index = 1; index < peak.length; index += 1) {
+      context.lineTo(peak[index][0], peak[index][1]);
+    }
+    context.closePath();
+    context.fillStyle = "rgba(225, 230, 218, 0.48)";
+    context.fill();
+  }
+  for (const fall of scene.falls || [{ x: 766, top: 151, height: 219, width: 35 }]) {
+    drawWaterfall(fall.x, fall.top, fall.height, fall.width);
+  }
 
-  context.fillStyle = "rgba(225, 224, 202, 0.28)";
   context.beginPath();
-  context.moveTo(335, 118);
-  context.lineTo(305, 143);
-  context.lineTo(333, 138);
-  context.lineTo(349, 156);
-  context.lineTo(366, 143);
-  context.closePath();
-  context.fill();
-  context.beginPath();
-  context.moveTo(864, 177);
-  context.lineTo(843, 198);
-  context.lineTo(864, 190);
-  context.lineTo(883, 205);
-  context.closePath();
-  context.fill();
-
-  drawWaterfall();
-
-  context.fillStyle = "#294732";
-  context.beginPath();
-  context.moveTo(0, 300);
-  context.quadraticCurveTo(180, 268, 348, 301);
-  context.quadraticCurveTo(530, 333, 704, 294);
-  context.quadraticCurveTo(837, 272, VIEW_WIDTH, 306);
+  const land = scene.land || [[0, 300], [180, 268], [348, 301], [530, 333], [704, 294], [837, 272], [960, 306]];
+  context.moveTo(land[0][0], land[0][1]);
+  for (let index = 1; index < land.length - 1; index += 1) {
+    const point = land[index];
+    const nextPoint = land[index + 1];
+    context.quadraticCurveTo(
+      point[0],
+      point[1],
+      (point[0] + nextPoint[0]) / 2,
+      (point[1] + nextPoint[1]) / 2,
+    );
+  }
+  context.lineTo(land[land.length - 1][0], land[land.length - 1][1]);
   context.lineTo(VIEW_WIDTH, VIEW_HEIGHT);
   context.lineTo(0, VIEW_HEIGHT);
   context.closePath();
+  context.fillStyle = scene.landColor || "#294732";
   context.fill();
 
   for (let index = 0; index < 5; index += 1) {
-    drawTerrace(308 + index * 47, 42, index + scene.seed);
+    drawTerrace(
+      terraces.firstY + index * terraces.gap,
+      terraces.height,
+      index + scene.seed,
+      terraces.colors,
+    );
   }
 
   drawStoneChannels();
-  drawTree(62, 354, 1.3, "#294632", "#473e2e");
-  drawTree(137, 328, 0.82, "#38593a", "#514831");
-  drawTree(898, 353, 1.36, "#253e2e", "#473e2e");
-  drawTree(828, 330, 0.8, "#3c5a3b", "#514831");
+  for (const tree of trees) {
+    drawTree(tree.x, tree.y, tree.scale, tree.color, tree.trunkColor || "#473e2e", tree.kind);
+  }
 
   context.fillStyle = "rgba(18, 38, 26, 0.38)";
   context.fillRect(0, 500, VIEW_WIDTH, 40);
