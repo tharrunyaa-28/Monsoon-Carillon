@@ -11,6 +11,7 @@ const soundButtons = [
 ];
 const TUTORIAL_LEVEL = "THE CARILLON LESSON";
 const MEDIUM_LEVEL = "THE INTERLOCKED CROSSING";
+const FLOOD_LEVEL = "THE FLOODGATE BASIN";
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
@@ -21,6 +22,7 @@ const VIEW_HEIGHT = 540;
 const LEVEL_SCENES = {
   "THE CARILLON LESSON": { seed: 11, mistOffset: -8 },
   "THE INTERLOCKED CROSSING": { seed: 23, mistOffset: 18 },
+  "THE FLOODGATE BASIN": { seed: 37, mistOffset: -16 },
   "THE WOODLAND EDGE": { seed: 3, mistOffset: 0 },
   "THE STONE BRIDGE": { seed: 17, mistOffset: 28 },
   "THE LANTERN GROVE": { seed: 31, mistOffset: -22 },
@@ -56,11 +58,29 @@ const interconnectedPuzzles = [
     chordNotes: ["D5", "F#5", "A5"],
   },
 ];
+const floodPuzzles = [
+  { title: "LOWER DRAIN", notes: ["C5", "E5", "G5"] },
+  { title: "CROSS-FLOW", notes: ["G5", "D5", "F#5", "A5"] },
+  {
+    title: "UPPER RESERVOIR",
+    notes: ["A5", "C6", "E5"],
+    chordNotes: ["A5", "C6", "E5"],
+  },
+];
 const acousticGates = [
   { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
   { x: 550, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
   { x: 855, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
 ];
+const FLOOD_START_LEVEL = 535;
+const FLOOD_OVERFLOW_LEVEL = 350;
+const floodState = {
+  waterLevel: FLOOD_START_LEVEL,
+  drainTarget: null,
+  riseRate: 2.8,
+  divertedCount: 0,
+  stabilized: false,
+};
 
 canvas.width = VIEW_WIDTH;
 canvas.height = VIEW_HEIGHT;
@@ -116,6 +136,13 @@ const rainDrops = Array.from({ length: 92 }, (_, index) => ({
   speed: 150 + ((index * 23) % 110),
   opacity: 0.12 + ((index * 7) % 18) / 100,
 }));
+const monsoonDrops = Array.from({ length: 260 }, (_, index) => ({
+  x: (index * 89.3) % VIEW_WIDTH,
+  y: (index * 61.7) % VIEW_HEIGHT,
+  length: 12 + ((index * 17) % 16),
+  speed: 220 + ((index * 29) % 150),
+  opacity: 0.18 + ((index * 11) % 20) / 100,
+}));
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
@@ -126,12 +153,14 @@ function getLevelBells() {
   if (selectedLevel === MEDIUM_LEVEL) {
     return [...bells.slice(0, 3), ...bells.slice(4, 7)];
   }
+  if (selectedLevel === FLOOD_LEVEL) return bells;
   return bells.slice(0, 4);
 }
 
 function getLevelPuzzles() {
   if (selectedLevel === TUTORIAL_LEVEL) return chordPuzzles.slice(0, 1);
   if (selectedLevel === MEDIUM_LEVEL) return interconnectedPuzzles;
+  if (selectedLevel === FLOOD_LEVEL) return floodPuzzles;
   return chordPuzzles;
 }
 
@@ -224,6 +253,18 @@ function playBellChord(notes) {
   }
 }
 
+function redirectFloodwater() {
+  if (selectedLevel !== FLOOD_LEVEL) return;
+
+  floodState.divertedCount += 1;
+  floodState.drainTarget = FLOOD_START_LEVEL;
+  floodState.riseRate = Math.max(0.8, floodState.riseRate - 0.65);
+  if (floodState.divertedCount >= getLevelPuzzles().length) {
+    floodState.stabilized = true;
+    floodState.riseRate = 0;
+  }
+}
+
 function registerPuzzleStrike(bell) {
   const puzzles = getLevelPuzzles();
   if (activePuzzleIndex >= puzzles.length) {
@@ -248,6 +289,7 @@ function registerPuzzleStrike(bell) {
   if (puzzleStep === puzzle.notes.length) {
     puzzleStep = 0;
     getLevelGates()[activePuzzleIndex].openTarget = 1;
+    redirectFloodwater();
     activePuzzleIndex += 1;
     puzzleStatus = "solved";
     return {
@@ -302,6 +344,32 @@ function updateAcousticMechanisms(deltaTime) {
     if (gate.openTarget || index === activePuzzleIndex) {
       gate.gearAngle += deltaTime * (gate.openTarget ? 3.8 : 0.28);
     }
+  }
+}
+
+function updateFloodwater(deltaTime) {
+  if (selectedLevel !== FLOOD_LEVEL) return;
+
+  if (floodState.drainTarget !== null) {
+    if (floodState.waterLevel < floodState.drainTarget) {
+      floodState.waterLevel = Math.min(
+        floodState.drainTarget,
+        floodState.waterLevel + 44 * deltaTime,
+      );
+    }
+    if (floodState.waterLevel >= floodState.drainTarget) {
+      floodState.drainTarget = null;
+    }
+  } else if (!floodState.stabilized) {
+    floodState.waterLevel -= floodState.riseRate * deltaTime;
+  }
+
+  const playerHead = player.y - player.height;
+  if (
+    floodState.waterLevel <= FLOOD_OVERFLOW_LEVEL ||
+    floodState.waterLevel <= playerHead + 3
+  ) {
+    failFloodLevel();
   }
 }
 
@@ -561,10 +629,13 @@ function drawStoneChannels() {
 }
 
 function drawRain(time) {
-  context.lineWidth = 1;
-  for (const drop of rainDrops) {
+  const heavyRain = selectedLevel === FLOOD_LEVEL;
+  const drops = heavyRain ? monsoonDrops : rainDrops;
+  context.lineWidth = heavyRain ? 1.4 : 1;
+  for (const drop of drops) {
     const y = (drop.y + time * drop.speed) % (VIEW_HEIGHT + drop.length);
-    context.strokeStyle = `rgba(222, 231, 218, ${drop.opacity})`;
+    const opacity = Math.min(0.55, drop.opacity * (heavyRain ? 1.25 : 1));
+    context.strokeStyle = `rgba(222, 231, 218, ${opacity})`;
     context.beginPath();
     context.moveTo(drop.x, y);
     context.lineTo(drop.x - 4, y + drop.length);
@@ -807,6 +878,129 @@ function drawInterconnectedGuide() {
   context.fillText("Carry the shared G5 between both racks.", x + 12, y + 82);
 }
 
+function drawFloodwater(time) {
+  if (selectedLevel !== FLOOD_LEVEL || floodState.waterLevel >= VIEW_HEIGHT) return;
+
+  context.beginPath();
+  for (let x = 0; x <= VIEW_WIDTH; x += 20) {
+    const waveY = floodState.waterLevel + Math.sin(x * 0.018 + time * 2.2) * 3;
+    if (x === 0) context.moveTo(x, waveY);
+    else context.lineTo(x, waveY);
+  }
+  context.lineTo(VIEW_WIDTH, VIEW_HEIGHT);
+  context.lineTo(0, VIEW_HEIGHT);
+  context.closePath();
+
+  const water = context.createLinearGradient(0, floodState.waterLevel, 0, VIEW_HEIGHT);
+  water.addColorStop(0, "rgba(133, 177, 158, 0.86)");
+  water.addColorStop(0.35, "rgba(80, 132, 119, 0.9)");
+  water.addColorStop(1, "rgba(35, 75, 67, 0.96)");
+  context.fillStyle = water;
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(0, floodState.waterLevel);
+  for (let x = 0; x <= VIEW_WIDTH; x += 20) {
+    context.lineTo(x, floodState.waterLevel + Math.sin(x * 0.018 + time * 2.2) * 3);
+  }
+  context.strokeStyle = "rgba(217, 226, 198, 0.85)";
+  context.lineWidth = 2;
+  context.stroke();
+}
+
+function traceFloodChannel(index) {
+  context.beginPath();
+  if (index === 0) {
+    context.moveTo(306, 438);
+    context.bezierCurveTo(282, 464, 233, 482, 192, 530);
+  } else if (index === 1) {
+    context.moveTo(550, 392);
+    context.bezierCurveTo(586, 425, 613, 462, 650, 530);
+  } else {
+    context.moveTo(855, 435);
+    context.bezierCurveTo(830, 468, 860, 498, 904, 530);
+  }
+}
+
+function drawFloodChannels(time) {
+  if (selectedLevel !== FLOOD_LEVEL) return;
+
+  const gates = getLevelGates();
+  for (let index = 0; index < gates.length; index += 1) {
+    const gate = gates[index];
+    const flow = gate.openProgress;
+    traceFloodChannel(index);
+    context.strokeStyle = "#786e53";
+    context.lineWidth = 14;
+    context.lineCap = "round";
+    context.stroke();
+
+    traceFloodChannel(index);
+    context.strokeStyle = `rgba(111, 157, 145, ${0.22 + flow * 0.68})`;
+    context.lineWidth = 7;
+    context.stroke();
+
+    if (flow > 0.08 && !document.documentElement.classList.contains("reduce-motion")) {
+      traceFloodChannel(index);
+      context.setLineDash([6, 12]);
+      context.lineDashOffset = -time * (22 + flow * 45);
+      context.strokeStyle = `rgba(213, 232, 206, ${flow * 0.9})`;
+      context.lineWidth = 2;
+      context.stroke();
+      context.setLineDash([]);
+    }
+  }
+}
+
+function drawFloodGuide() {
+  if (selectedLevel !== FLOOD_LEVEL) return;
+
+  const x = 650;
+  const y = 16;
+  const width = 294;
+  const risk = clamp(
+    (FLOOD_START_LEVEL - floodState.waterLevel) /
+      (FLOOD_START_LEVEL - FLOOD_OVERFLOW_LEVEL),
+    0,
+    1,
+  );
+  const dangerColor = risk > 0.72 ? "#df8978" : risk > 0.4 ? "#e5cb8d" : "#c8d7aa";
+
+  context.fillStyle = "rgba(20, 35, 25, 0.88)";
+  context.fillRect(x, y, width, 112);
+  context.strokeStyle = "rgba(205, 184, 131, 0.46)";
+  context.lineWidth = 1;
+  context.strokeRect(x + 0.5, y + 0.5, width - 1, 111);
+  context.textAlign = "left";
+  context.font = "600 9px sans-serif";
+  context.fillStyle = "#d4bd86";
+  context.fillText("THE FLOODGATE BASIN  ·  HEAVY RAIN", x + 12, y + 16);
+  context.fillStyle = dangerColor;
+  context.fillText(`WATERLINE  ·  ${Math.round(risk * 100)}%`, x + 12, y + 34);
+
+  context.fillStyle = "rgba(238, 233, 217, 0.16)";
+  context.fillRect(x + 12, y + 42, width - 24, 7);
+  context.fillStyle = dangerColor;
+  context.fillRect(x + 12, y + 42, (width - 24) * risk, 7);
+
+  context.font = "10px sans-serif";
+  context.fillStyle = "#e7e2d1";
+  context.fillText(
+    `DRAINS OPEN  ·  ${floodState.divertedCount}/${getLevelPuzzles().length}`,
+    x + 12,
+    y + 69,
+  );
+  context.fillStyle = floodState.stabilized ? "#c8d7aa" : "#b8b49f";
+  context.font = "9px sans-serif";
+  context.fillText(
+    floodState.stabilized
+      ? "Water diverted. The basin is safe."
+      : "Solve each chord to open a drain.",
+    x + 12,
+    y + 91,
+  );
+}
+
 function drawGear(x, y, radius, rotation, active) {
   context.save();
   context.translate(x, y);
@@ -882,7 +1076,7 @@ function drawAcousticMechanisms(time) {
   const carillonWheel = { x: 566, y: 373 };
   const driveGear = gears[Math.floor((gears.length - 1) / 2)];
   if (driveGear) drawGearLink(driveGear, carillonWheel);
-  if (selectedLevel === MEDIUM_LEVEL && gears.length > 1) {
+  if ([MEDIUM_LEVEL, FLOOD_LEVEL].includes(selectedLevel) && gears.length > 1) {
     drawGearLink(gears[1], { x: 825, y: 412 });
   }
 
@@ -1194,7 +1388,7 @@ function drawCarillon(time) {
   context.fill();
   context.restore();
 
-  if (selectedLevel === MEDIUM_LEVEL) {
+  if ([MEDIUM_LEVEL, FLOOD_LEVEL].includes(selectedLevel)) {
     drawSecondaryCarillon(time);
   }
 
@@ -1309,9 +1503,12 @@ function drawEnvironment(time) {
   drawWalkablePlatforms();
   drawAcousticMechanisms(animationTime);
   drawCarillon(animationTime);
+  drawFloodwater(animationTime);
+  drawFloodChannels(animationTime);
+  drawRain(animationTime);
   drawTutorialGuide();
   drawInterconnectedGuide();
-  drawRain(animationTime);
+  drawFloodGuide();
 }
 
 function drawPlayer() {
@@ -1409,6 +1606,10 @@ function closePanel(panel) {
 function startGame() {
   completionScreen.hidden = true;
   document.getElementById("game-level").textContent = selectedLevel;
+  document.getElementById("game-hint").innerHTML =
+    selectedLevel === FLOOD_LEVEL
+      ? "Solve each chord to open a sluice and drain the basin. <span>·</span> Jump onto terraces to stay above the rising water."
+      : "← / → or A / D to walk <span>·</span> ↑ / Space to jump <span>·</span> Follow the chord notes at top left";
   player.x = 76;
   player.y = GROUND_Y;
   player.velocityX = 0;
@@ -1426,6 +1627,11 @@ function startGame() {
   puzzleStep = 0;
   puzzleStatus = "ready";
   puzzleStatusTime = 0;
+  floodState.waterLevel = FLOOD_START_LEVEL;
+  floodState.drainTarget = null;
+  floodState.riseRate = 2.8;
+  floodState.divertedCount = 0;
+  floodState.stabilized = false;
   tutorialProgress.walked = false;
   tutorialProgress.jumped = false;
   tutorialProgress.rang = false;
@@ -1453,15 +1659,37 @@ function finishLevel() {
   jumpQueued = false;
   pointer.active = false;
   const isTutorial = selectedLevel === TUTORIAL_LEVEL;
+  const isFloodLevel = selectedLevel === FLOOD_LEVEL;
   document.getElementById("completion-eyebrow").textContent = isTutorial
     ? "LESSON COMPLETE"
-    : "PATH COMPLETE";
+    : isFloodLevel
+      ? "BASIN STABILIZED"
+      : "PATH COMPLETE";
   document.getElementById("completion-title").textContent = isTutorial
     ? "You found the harmony."
-    : "The carillon sings.";
+    : isFloodLevel
+      ? "The water finds its way."
+      : "The carillon sings.";
   document.getElementById("completion-message").textContent = isTutorial
     ? "You walked, jumped, played the C major chord, and opened your first acoustic gate."
-    : "Every chord is complete, and all the acoustic gates stand open.";
+    : isFloodLevel
+      ? "All three sluices are open, the flood has receded, and the terraces are safe."
+      : "Every chord is complete, and all the acoustic gates stand open.";
+  completionScreen.hidden = false;
+  document.getElementById("completion-replay").focus();
+}
+
+function failFloodLevel() {
+  if (!isPlaying) return;
+
+  isPlaying = false;
+  keys.clear();
+  jumpQueued = false;
+  pointer.active = false;
+  document.getElementById("completion-eyebrow").textContent = "THE BASIN OVERFLOWED";
+  document.getElementById("completion-title").textContent = "The rain rose too high.";
+  document.getElementById("completion-message").textContent =
+    "The flood reached the terraces before all three sluices were opened. Try again and keep moving to higher ground.";
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus();
 }
@@ -1687,10 +1915,15 @@ function gameLoop(currentTime) {
 
   if (isPlaying) {
     updatePlayer(deltaTime);
+    updateFloodwater(deltaTime);
     updateAcousticMechanisms(deltaTime);
     if (
+      isPlaying &&
       activePuzzleIndex >= getLevelPuzzles().length &&
-      getLevelGates().every((gate) => gate.openProgress >= 0.985)
+      getLevelGates().every((gate) => gate.openProgress >= 0.985) &&
+      (selectedLevel !== FLOOD_LEVEL ||
+        (floodState.stabilized &&
+          floodState.waterLevel >= FLOOD_START_LEVEL - 0.1))
     ) {
       finishLevel();
     }
