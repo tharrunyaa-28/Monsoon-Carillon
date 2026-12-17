@@ -31,10 +31,15 @@ const walkablePlatforms = [
   { x: 650, y: 435, width: 205 },
 ];
 const bells = [
-  { x: 397, y: 329, note: "C5", frequency: 523.25, ringTime: 0, strikes: 0 },
-  { x: 439, y: 329, note: "E5", frequency: 659.25, ringTime: 0, strikes: 0 },
-  { x: 481, y: 329, note: "G5", frequency: 783.99, ringTime: 0, strikes: 0 },
-  { x: 523, y: 329, note: "C6", frequency: 1046.5, ringTime: 0, strikes: 0 },
+  { x: 397, y: 329, note: "C5", frequency: 523.25, ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 439, y: 329, note: "E5", frequency: 659.25, ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 481, y: 329, note: "G5", frequency: 783.99, ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 523, y: 329, note: "C6", frequency: 1046.5, ringTime: 0, resultTime: 0, strikes: 0 },
+];
+const chordPuzzles = [
+  { title: "C MAJOR", notes: ["C5", "E5", "G5"] },
+  { title: "OPEN FIFTH", notes: ["C5", "G5", "C6"] },
+  { title: "MONSOON CADENCE", notes: ["C5", "E5", "G5", "C6"] },
 ];
 
 canvas.width = VIEW_WIDTH;
@@ -73,6 +78,10 @@ let sceneTime = 0;
 let bellFeedback = "";
 let bellFeedbackTime = 0;
 let hoveredBell = null;
+let activePuzzleIndex = 0;
+let puzzleStep = 0;
+let puzzleStatus = "ready";
+let puzzleStatusTime = 0;
 
 const rainDrops = Array.from({ length: 92 }, (_, index) => ({
   x: (index * 137.5) % VIEW_WIDTH,
@@ -116,7 +125,7 @@ function getBellAtPoint(point) {
   );
 }
 
-function playBellTone(frequency) {
+function playBellTone(frequency, volume = 1) {
   if (!soundEnabled || !window.AudioContext) return;
 
   try {
@@ -136,13 +145,13 @@ function playBellTone(frequency) {
     fundamental.type = "sine";
     fundamental.frequency.setValueAtTime(frequency, now);
     fundamentalGain.gain.setValueAtTime(0.0001, now);
-    fundamentalGain.gain.exponentialRampToValueAtTime(0.13, now + 0.015);
+    fundamentalGain.gain.exponentialRampToValueAtTime(0.13 * volume, now + 0.015);
     fundamentalGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
 
     overtone.type = "sine";
     overtone.frequency.setValueAtTime(frequency * 2.76, now);
     overtoneGain.gain.setValueAtTime(0.0001, now);
-    overtoneGain.gain.exponentialRampToValueAtTime(0.035, now + 0.012);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.035 * volume, now + 0.012);
     overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
 
     fundamental.connect(fundamentalGain);
@@ -158,12 +167,66 @@ function playBellTone(frequency) {
   }
 }
 
+function playBellChord(notes) {
+  for (const note of notes) {
+    const bell = bells.find((entry) => entry.note === note);
+    if (bell) playBellTone(bell.frequency, 0.45);
+  }
+}
+
+function registerPuzzleStrike(bell) {
+  if (activePuzzleIndex >= chordPuzzles.length) {
+    puzzleStatus = "complete";
+    puzzleStatusTime = 1.4;
+    return { status: "complete", message: `FREE PLAY  ·  ${bell.note}` };
+  }
+
+  const puzzle = chordPuzzles[activePuzzleIndex];
+  if (bell.note !== puzzle.notes[puzzleStep]) {
+    puzzleStep = 0;
+    puzzleStatus = "incorrect";
+    puzzleStatusTime = 1.5;
+    return {
+      status: "incorrect",
+      message: `DISSONANT  ·  RESET  ·  START WITH ${puzzle.notes[0]}`,
+    };
+  }
+
+  puzzleStep += 1;
+  puzzleStatusTime = 1.5;
+  if (puzzleStep === puzzle.notes.length) {
+    puzzleStep = 0;
+    activePuzzleIndex += 1;
+    puzzleStatus = "solved";
+    return {
+      status: "solved",
+      message: `${puzzle.title}  ·  HARMONY COMPLETE`,
+      notes: puzzle.notes,
+    };
+  }
+
+  puzzleStatus = "correct";
+  return {
+    status: "correct",
+    message: `${bell.note}  ·  ${puzzleStep}/${puzzle.notes.length}  ·  NEXT ${puzzle.notes[puzzleStep]}`,
+  };
+}
+
 function strikeBell(bell) {
   bell.ringTime = 1.25;
+  bell.resultTime = 0.85;
   bell.strikes += 1;
-  bellFeedback = `${bell.note}  ·  ${Math.round(bell.frequency)} Hz${soundEnabled ? "" : "  ·  SOUND OFF"}`;
+
+  const result = registerPuzzleStrike(bell);
+  bell.result = result.status;
+  bellFeedback = `${result.message}${soundEnabled ? "" : "  ·  SOUND OFF"}`;
   bellFeedbackTime = 1.8;
-  playBellTone(bell.frequency);
+
+  if (result.status === "solved") {
+    playBellChord(result.notes);
+  } else {
+    playBellTone(bell.frequency);
+  }
 }
 
 function playerHasSupport() {
@@ -182,8 +245,10 @@ function playerHasSupport() {
 function updatePlayer(deltaTime) {
   for (const bell of bells) {
     bell.ringTime = Math.max(0, bell.ringTime - deltaTime);
+    bell.resultTime = Math.max(0, bell.resultTime - deltaTime);
   }
   bellFeedbackTime = Math.max(0, bellFeedbackTime - deltaTime);
+  puzzleStatusTime = Math.max(0, puzzleStatusTime - deltaTime);
 
   let horizontal = 0;
   if (keys.has("ArrowLeft") || keys.has("KeyA")) horizontal -= 1;
@@ -469,6 +534,99 @@ function drawWalkablePlatforms() {
   }
 }
 
+function drawPuzzleProgress() {
+  const panelX = 16;
+  const panelY = 16;
+  const panelWidth = 282;
+  const panelHeight = 91;
+  const complete = activePuzzleIndex >= chordPuzzles.length;
+  const puzzle = chordPuzzles[activePuzzleIndex];
+  const statusColor =
+    puzzleStatus === "incorrect" && puzzleStatusTime > 0
+      ? "#df8978"
+      : puzzleStatus === "solved" || complete
+        ? "#e5cb8d"
+        : "#c8d7aa";
+
+  context.fillStyle = "rgba(20, 35, 25, 0.84)";
+  context.fillRect(panelX, panelY, panelWidth, panelHeight);
+  context.strokeStyle = "rgba(205, 184, 131, 0.46)";
+  context.lineWidth = 1;
+  context.strokeRect(panelX + 0.5, panelY + 0.5, panelWidth - 1, panelHeight - 1);
+
+  context.textAlign = "left";
+  context.font = "600 9px sans-serif";
+  context.fillStyle = "#d4bd86";
+  context.fillText(
+    `HARMONIES  ${Math.min(activePuzzleIndex, chordPuzzles.length)} / ${chordPuzzles.length}`,
+    panelX + 11,
+    panelY + 15,
+  );
+
+  for (let index = 0; index < chordPuzzles.length; index += 1) {
+    const x = panelX + 215 + index * 17;
+    context.fillStyle = index < activePuzzleIndex ? "#d7bd7e" : "rgba(238, 233, 217, 0.22)";
+    context.fillRect(x, panelY + 10, 12, 4);
+  }
+
+  context.font = "600 11px sans-serif";
+  context.fillStyle = statusColor;
+  const title = complete
+    ? "ALL HARMONIES RESOLVED · FREE PLAY"
+    : puzzleStatus === "solved" && puzzleStatusTime > 0
+      ? `${chordPuzzles[activePuzzleIndex - 1].title} COMPLETE`
+      : puzzle.title;
+  context.fillText(title, panelX + 11, panelY + 33);
+
+  if (complete) {
+    context.font = "10px sans-serif";
+    context.fillStyle = "#c8d7aa";
+    context.fillText("The carillon is yours to play.", panelX + 11, panelY + 65);
+    return;
+  }
+
+  const notes = puzzle.notes;
+  const chipY = panelY + 67;
+  for (let index = 0; index < notes.length; index += 1) {
+    const chipX = panelX + 27 + index * 48;
+    const isPlayed = index < puzzleStep;
+    const isNext = index === puzzleStep;
+    const isWrong = puzzleStatus === "incorrect" && puzzleStatusTime > 0 && isNext;
+
+    if (index > 0) {
+      context.fillStyle = "rgba(238, 233, 217, 0.48)";
+      context.font = "10px sans-serif";
+      context.textAlign = "center";
+      context.fillText("›", chipX - 24, chipY + 3);
+    }
+
+    context.beginPath();
+    context.arc(chipX, chipY, 12, 0, Math.PI * 2);
+    context.fillStyle = isPlayed
+      ? "rgba(147, 177, 119, 0.82)"
+      : isNext
+        ? "rgba(197, 170, 112, 0.2)"
+        : "rgba(238, 233, 217, 0.07)";
+    context.fill();
+    context.strokeStyle = isWrong
+      ? "#df8978"
+      : isNext
+        ? "#e5cb8d"
+        : "rgba(238, 233, 217, 0.25)";
+    context.lineWidth = isNext ? 1.5 : 1;
+    context.stroke();
+    context.fillStyle = isNext ? "#fff0c8" : "#e4e0d1";
+    context.font = "9px sans-serif";
+    context.textAlign = "center";
+    context.fillText(notes[index], chipX, chipY + 3);
+  }
+
+  context.textAlign = "right";
+  context.font = "9px sans-serif";
+  context.fillStyle = "#d4bd86";
+  context.fillText(`${puzzleStep}/${notes.length}`, panelX + panelWidth - 10, chipY + 3);
+}
+
 function drawCarillon(time) {
   const beamX = 359;
   const beamY = 279;
@@ -540,6 +698,12 @@ function drawCarillon(time) {
 
   for (const bell of bells) {
     const ringing = bell.ringTime > 0;
+    const resultColor =
+      bell.result === "incorrect"
+        ? "#df8978"
+        : bell.result === "correct"
+          ? "#c8dfa9"
+          : "#f2d48a";
     const swing = ringing ? Math.sin((1.25 - bell.ringTime) * 34) * 0.13 : 0;
 
     context.strokeStyle = "#69583c";
@@ -564,7 +728,10 @@ function drawCarillon(time) {
     context.fill();
 
     const bellGradient = context.createLinearGradient(-9, -8, 9, 8);
-    bellGradient.addColorStop(0, ringing ? "#f2d48a" : "#d2b56f");
+    bellGradient.addColorStop(
+      0,
+      bell.resultTime > 0 ? resultColor : ringing ? "#f2d48a" : "#d2b56f",
+    );
     bellGradient.addColorStop(0.52, "#b08d4e");
     bellGradient.addColorStop(1, "#755b35");
     context.fillStyle = bellGradient;
@@ -589,7 +756,10 @@ function drawCarillon(time) {
 
     if (ringing) {
       const progress = 1.25 - bell.ringTime;
-      context.strokeStyle = `rgba(241, 220, 159, ${bell.ringTime / 1.25})`;
+      context.strokeStyle =
+        bell.result === "incorrect"
+          ? `rgba(223, 137, 120, ${bell.ringTime / 1.25})`
+          : `rgba(241, 220, 159, ${bell.ringTime / 1.25})`;
       context.lineWidth = 1.5;
       for (let side = -1; side <= 1; side += 2) {
         context.beginPath();
@@ -631,6 +801,8 @@ function drawCarillon(time) {
     context.textAlign = "center";
     context.fillText(prompt, promptX + promptWidth / 2, promptY + 13);
   }
+
+  drawPuzzleProgress();
 
   if (bellFeedbackTime > 0) {
     const fade = Math.min(1, bellFeedbackTime * 2);
@@ -829,8 +1001,15 @@ function startGame() {
   hoveredBell = null;
   bellFeedback = "";
   bellFeedbackTime = 0;
+  activePuzzleIndex = 0;
+  puzzleStep = 0;
+  puzzleStatus = "ready";
+  puzzleStatusTime = 0;
   bells.forEach((bell) => {
     bell.ringTime = 0;
+    bell.result = "ready";
+    bell.resultTime = 0;
+    bell.strikes = 0;
   });
   menuScreen.hidden = true;
   gameScreen.hidden = false;
