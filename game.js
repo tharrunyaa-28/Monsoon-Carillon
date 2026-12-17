@@ -174,6 +174,8 @@ const player = {
   groundedOn: null,
   facing: 1,
   walkTime: 0,
+  animationTime: 0,
+  landingImpact: 0,
   crouching: false,
   color: "#d1b677",
 };
@@ -678,6 +680,10 @@ function playerHasSupport() {
 }
 
 function updatePlayer(deltaTime) {
+  const wasGrounded = player.grounded;
+  player.animationTime += deltaTime;
+  player.landingImpact *= Math.exp(-8 * deltaTime);
+
   for (const bell of getLevelBells()) {
     bell.ringTime = Math.max(0, bell.ringTime - deltaTime);
     bell.resultTime = Math.max(0, bell.resultTime - deltaTime);
@@ -774,10 +780,14 @@ function updatePlayer(deltaTime) {
     player.velocityY = 0;
     player.grounded = true;
     player.groundedOn = landingPlatform;
+    if (!wasGrounded) player.landingImpact = 1;
   }
 
-  if (player.grounded && Math.abs(player.velocityX) > 12) {
-    player.walkTime += deltaTime * Math.abs(player.velocityX) * 0.045;
+  const walking = player.grounded
+    ? clamp(Math.abs(player.velocityX) / player.speed, 0, 1)
+    : 0;
+  if (walking > 0) {
+    player.walkTime += deltaTime * (4 + walking * 7);
   }
 }
 
@@ -1886,50 +1896,99 @@ function drawEnvironment(time) {
 }
 
 function drawPlayer() {
+  const reduceMotion = document.documentElement.classList.contains("reduce-motion");
   const crouched = player.crouching && player.grounded;
-  const stride = player.grounded
-    ? Math.sin(player.walkTime) * 5
-    : player.facing * 2;
+  const walking = player.grounded
+    ? clamp(Math.abs(player.velocityX) / player.speed, 0, 1)
+    : 0;
+  const walkBlend = reduceMotion ? 0 : walking;
+  const idleBlend = player.grounded && walking < 0.03 && !reduceMotion ? 1 : 0;
+  const breath = Math.sin(player.animationTime * 2.2) * 0.8 * idleBlend;
+  const bodyBob = Math.abs(Math.sin(player.walkTime * 2)) * 2.1 * walkBlend;
+  const impact = reduceMotion ? 0 : player.landingImpact;
+  const bodyOffset = breath - bodyBob + impact * 1.5;
+  const torsoLean =
+    reduceMotion || !player.grounded
+      ? 0
+      : clamp(player.velocityX / player.speed, -1, 1) * 0.055 +
+        Math.sin(player.animationTime * 1.1) * 0.018 * idleBlend;
   const bodyTop = crouched ? -25 : -31;
   const headY = crouched ? -31 : -36;
+  const airborne = !player.grounded;
+  const jumpLift =
+    airborne && !reduceMotion ? clamp(-player.velocityY / 555, -0.5, 1) : 0;
 
   context.beginPath();
-  context.ellipse(player.x, player.y + 3, 14, 4, 0, 0, Math.PI * 2);
-  context.fillStyle = "rgba(12, 27, 19, 0.42)";
+  context.ellipse(
+    player.x,
+    player.y + 3,
+    airborne ? 14 - Math.min(4, Math.abs(player.y - GROUND_Y) * 0.025) : 14,
+    4,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  context.fillStyle = `rgba(12, 27, 19, ${airborne ? 0.25 : 0.42})`;
   context.fill();
 
   context.save();
   context.translate(player.x, player.y);
   context.scale(player.facing, 1);
+  context.rotate(torsoLean);
   context.lineCap = "round";
   context.lineJoin = "round";
 
-  context.strokeStyle = "#453d2f";
-  context.lineWidth = 5;
-  context.beginPath();
-  context.moveTo(-5, -12);
-  context.lineTo(-5 + stride, -2);
-  context.moveTo(5, -12);
-  context.lineTo(5 - stride, -2);
-  context.stroke();
+  for (let index = 0; index < 2; index += 1) {
+    const side = index === 0 ? -1 : 1;
+    const hipX = side * 5;
+    const phase = player.walkTime + (index === 0 ? 0 : Math.PI);
+    const swing = Math.sin(phase) * 7 * walkBlend;
+    const lift = Math.max(0, Math.cos(phase)) * 4.5 * walkBlend;
+    const kneeX = airborne
+      ? hipX + side * (2 + jumpLift * 2)
+      : hipX + swing * 0.35;
+    const kneeY = airborne
+      ? -7 - jumpLift * 1.5
+      : -6 + bodyOffset * 0.35 - lift * 0.35;
+    const footX = airborne ? hipX + side * (4 + jumpLift * 2) : hipX + swing;
+    const footY = airborne ? -3 - jumpLift * 2 : -lift;
 
-  context.beginPath();
-  context.moveTo(-5 + stride, -2);
-  context.lineTo(-8 + stride, 0);
-  context.moveTo(5 - stride, -2);
-  context.lineTo(8 - stride, 0);
-  context.strokeStyle = "#c5aa70";
-  context.lineWidth = 4;
-  context.stroke();
+    context.strokeStyle = "#453d2f";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(hipX, -12 + bodyOffset * 0.45);
+    context.lineTo(kneeX, kneeY);
+    context.lineTo(footX, footY);
+    context.stroke();
 
+    context.strokeStyle = "#c5aa70";
+    context.lineWidth = 3.5;
+    context.beginPath();
+    context.moveTo(footX - 2, footY);
+    context.lineTo(footX + side * 4, footY);
+    context.stroke();
+  }
+
+  context.save();
+  context.translate(0, bodyOffset);
+  context.scale(1, 1 - impact * 0.035);
   context.strokeStyle = "#b9935f";
   context.lineWidth = 4;
   context.beginPath();
-  context.moveTo(-9, bodyTop + 7);
-  context.lineTo(-12 - stride * 0.45, -15);
-  context.moveTo(9, bodyTop + 7);
-  context.lineTo(12 + stride * 0.45, -15);
+  const armSwing = !airborne ? Math.sin(player.walkTime + Math.PI) * 6 * walkBlend : 0;
+  const leftHandX = airborne ? -13 : -12 - armSwing;
+  const rightHandX = airborne ? 13 : 12 + armSwing;
+  const handY = airborne ? -25 - jumpLift * 2 : -9;
+  context.moveTo(-9, -18);
+  context.lineTo(leftHandX, handY);
+  context.moveTo(9, -18);
+  context.lineTo(rightHandX, handY);
   context.stroke();
+  context.fillStyle = "#d8bd8c";
+  context.beginPath();
+  context.arc(leftHandX, handY, 2.3, 0, Math.PI * 2);
+  context.arc(rightHandX, handY, 2.3, 0, Math.PI * 2);
+  context.fill();
 
   context.fillStyle = player.color;
   context.beginPath();
@@ -1939,6 +1998,12 @@ function drawPlayer() {
   context.quadraticCurveTo(0, -7, -10, -11);
   context.closePath();
   context.fill();
+  context.strokeStyle = "rgba(244, 224, 172, 0.82)";
+  context.lineWidth = 1.6;
+  context.beginPath();
+  context.moveTo(-4, bodyTop + 6);
+  context.lineTo(3, -14);
+  context.stroke();
 
   context.beginPath();
   context.arc(0, headY, 8, 0, Math.PI * 2);
@@ -1952,10 +2017,19 @@ function drawPlayer() {
   context.fillStyle = "#344b35";
   context.fill();
 
-  context.fillStyle = "#f4e8c5";
+  const blinkPhase = player.animationTime % 5.2;
+  const blinking = !reduceMotion && blinkPhase > 0.12 && blinkPhase < 0.24;
+  context.strokeStyle = "#f4e8c5";
+  context.lineWidth = 1.2;
   context.beginPath();
-  context.arc(3, headY + 1, 1.1, 0, Math.PI * 2);
-  context.fill();
+  if (blinking) {
+    context.moveTo(1.5, headY + 1);
+    context.lineTo(4.5, headY + 1);
+  } else {
+    context.arc(3, headY + 1, 1.1, 0, Math.PI * 2);
+  }
+  context.stroke();
+  context.restore();
   context.restore();
 }
 
@@ -2044,6 +2118,9 @@ function startGame() {
   player.grounded = true;
   player.groundedOn = null;
   player.walkTime = 0;
+  player.animationTime = 0;
+  player.landingImpact = 0;
+  player.crouching = false;
   jumpQueued = false;
   keys.clear();
   pointer.active = false;
