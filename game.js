@@ -363,11 +363,13 @@ const player = {
 
 let isPlaying = false;
 let selectedLevel = TUTORIAL_LEVEL;
-let soundEnabled = false;
-let bellSoundEnabled = true;
-let rainSoundEnabled = true;
-let waterSoundEnabled = true;
-let masterVolumeLevel = 0.65;
+let soundEnabled = progressState.settings.soundEnabled;
+let bellSoundEnabled = progressState.settings.bellSoundEnabled;
+let rainSoundEnabled = progressState.settings.rainSoundEnabled;
+let waterSoundEnabled = progressState.settings.waterSoundEnabled;
+let masterVolumeLevel = progressState.settings.masterVolumeLevel;
+let reduceMotionEnabled = progressState.settings.reduceMotionEnabled;
+let soundNeedsActivation = soundEnabled;
 let audioContext;
 let rainGain;
 let waterGain;
@@ -418,12 +420,27 @@ function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
+function createDefaultSettings() {
+  const systemPrefersReducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return {
+    soundEnabled: false,
+    bellSoundEnabled: true,
+    rainSoundEnabled: true,
+    waterSoundEnabled: true,
+    masterVolumeLevel: 0.65,
+    reduceMotionEnabled: systemPrefersReducedMotion,
+  };
+}
+
 function createDefaultProgress() {
   return {
     unlockedLevels: [TUTORIAL_LEVEL, ...OPTIONAL_LEVELS],
     completedLevels: [],
     solvedPuzzles: [],
     earnedAchievements: [],
+    settings: createDefaultSettings(),
   };
 }
 
@@ -452,6 +469,14 @@ function loadProgress() {
       throw new Error("Saved progress has an unsupported format.");
     }
 
+    const defaultSettings = createDefaultSettings();
+    const savedSettings =
+      parsed.settings && typeof parsed.settings === "object" && !Array.isArray(parsed.settings)
+        ? parsed.settings
+        : {};
+    if (parsed.settings !== undefined && savedSettings !== parsed.settings) {
+      console.error("Saved game settings have an unsupported format; defaults will be used.");
+    }
     const validLevels = new Set(Object.keys(LEVEL_SCENES));
     const validAchievements = new Set(ACHIEVEMENTS.map((achievement) => achievement.id));
     const progress = {
@@ -459,6 +484,33 @@ function loadProgress() {
       completedLevels: [...new Set(parsed.completedLevels.filter((level) => validLevels.has(level)))],
       solvedPuzzles: [...new Set(parsed.solvedPuzzles.filter((puzzle) => typeof puzzle === "string"))],
       earnedAchievements: [...new Set(parsed.earnedAchievements.filter((id) => validAchievements.has(id)))],
+      settings: {
+        soundEnabled:
+          typeof savedSettings.soundEnabled === "boolean"
+            ? savedSettings.soundEnabled
+            : defaultSettings.soundEnabled,
+        bellSoundEnabled:
+          typeof savedSettings.bellSoundEnabled === "boolean"
+            ? savedSettings.bellSoundEnabled
+            : defaultSettings.bellSoundEnabled,
+        rainSoundEnabled:
+          typeof savedSettings.rainSoundEnabled === "boolean"
+            ? savedSettings.rainSoundEnabled
+            : defaultSettings.rainSoundEnabled,
+        waterSoundEnabled:
+          typeof savedSettings.waterSoundEnabled === "boolean"
+            ? savedSettings.waterSoundEnabled
+            : defaultSettings.waterSoundEnabled,
+        masterVolumeLevel:
+          typeof savedSettings.masterVolumeLevel === "number" &&
+          Number.isFinite(savedSettings.masterVolumeLevel)
+            ? clamp(savedSettings.masterVolumeLevel, 0, 1)
+            : defaultSettings.masterVolumeLevel,
+        reduceMotionEnabled:
+          typeof savedSettings.reduceMotionEnabled === "boolean"
+            ? savedSettings.reduceMotionEnabled
+            : defaultSettings.reduceMotionEnabled,
+      },
     };
 
     for (const level of [TUTORIAL_LEVEL, ...OPTIONAL_LEVELS]) {
@@ -493,6 +545,18 @@ function saveProgress() {
   } catch (error) {
     reportProgressStorageError("save", error);
   }
+}
+
+function saveSettings() {
+  progressState.settings = {
+    soundEnabled,
+    bellSoundEnabled,
+    rainSoundEnabled,
+    waterSoundEnabled,
+    masterVolumeLevel,
+    reduceMotionEnabled,
+  };
+  saveProgress();
 }
 
 function isLevelUnlocked(level) {
@@ -2928,27 +2992,37 @@ async function setSoundEnabled(enabled) {
   audioNotice.textContent = "";
   if (!enabled) {
     soundEnabled = false;
+    soundNeedsActivation = false;
     updateSoundControls();
     refreshAmbientGains();
+    saveSettings();
     return;
   }
 
   try {
     if (!audioContext && !createAmbientSounds()) {
+      soundEnabled = false;
+      soundNeedsActivation = false;
+      updateSoundControls();
+      saveSettings();
       audioNotice.textContent = "Sound is not supported in this browser.";
       return;
     }
     if (audioContext.state === "suspended") await audioContext.resume();
     soundEnabled = true;
+    soundNeedsActivation = false;
     updateSoundControls();
     refreshAmbientGains();
+    saveSettings();
   } catch (error) {
     soundEnabled = false;
+    soundNeedsActivation = false;
     const failedContext = audioContext;
     audioContext = null;
     rainGain = null;
     waterGain = null;
     updateSoundControls();
+    saveSettings();
     audioNotice.textContent = "Sound could not be started. Please check your browser audio settings.";
     console.error("Unable to start the game soundscape.", error);
     if (failedContext) {
@@ -2959,6 +3033,21 @@ async function setSoundEnabled(enabled) {
   }
 }
 
+function activateRestoredSound(event) {
+  if (!soundNeedsActivation) return;
+  if (
+    event.target instanceof Element &&
+    event.target.closest(".sound-toggle, .sound-switch")
+  ) {
+    return;
+  }
+  soundNeedsActivation = false;
+  setSoundEnabled(true);
+}
+
+window.addEventListener("pointerdown", activateRestoredSound, { capture: true });
+window.addEventListener("keydown", activateRestoredSound, { capture: true });
+
 soundButtons.forEach((button) => {
   button.addEventListener("click", () => setSoundEnabled(!soundEnabled));
 });
@@ -2967,21 +3056,25 @@ soundSwitch.addEventListener("click", () => setSoundEnabled(!soundEnabled));
 bellSoundSwitch.addEventListener("click", () => {
   bellSoundEnabled = !bellSoundEnabled;
   updateSoundControls();
+  saveSettings();
 });
 rainSoundSwitch.addEventListener("click", () => {
   rainSoundEnabled = !rainSoundEnabled;
   updateSoundControls();
   refreshAmbientGains();
+  saveSettings();
 });
 waterSoundSwitch.addEventListener("click", () => {
   waterSoundEnabled = !waterSoundEnabled;
   updateSoundControls();
   refreshAmbientGains();
+  saveSettings();
 });
 masterVolume.addEventListener("input", () => {
   masterVolumeLevel = Number(masterVolume.value) / 100;
   masterVolumeValue.value = `${masterVolume.value}%`;
   refreshAmbientGains();
+  saveSettings();
 });
 
 document.getElementById("play-button").addEventListener("click", startGame);
@@ -3045,13 +3138,14 @@ document.querySelectorAll(".level-card").forEach((button) => {
 
 motionSwitch.addEventListener("click", () => {
   const reduceMotion = motionSwitch.getAttribute("aria-checked") !== "true";
+  reduceMotionEnabled = reduceMotion;
   motionSwitch.setAttribute("aria-checked", String(reduceMotion));
   document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+  saveSettings();
 });
 
-const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-motionSwitch.setAttribute("aria-checked", String(prefersReducedMotion));
-document.documentElement.classList.toggle("reduce-motion", prefersReducedMotion);
+motionSwitch.setAttribute("aria-checked", String(reduceMotionEnabled));
+document.documentElement.classList.toggle("reduce-motion", reduceMotionEnabled);
 updateSoundControls();
 if (claimEligibleAchievements().length > 0) saveProgress();
 refreshProgressUI();
