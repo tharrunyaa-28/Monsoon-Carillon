@@ -23,11 +23,19 @@ const LEVEL_SCENES = {
   "THE PADDY TERRACES": { seed: 47, mistOffset: 14 },
   "THE WATERFALL PASS": { seed: 61, mistOffset: -34 },
 };
+const GROUND_Y = 510;
+const PLATFORM_GRAVITY = 1450;
+const walkablePlatforms = [
+  { x: 112, y: 438, width: 194 },
+  { x: 370, y: 392, width: 180 },
+  { x: 650, y: 435, width: 205 },
+];
 
 canvas.width = VIEW_WIDTH;
 canvas.height = VIEW_HEIGHT;
 
 const keys = new Set();
+let jumpQueued = false;
 const pointer = {
   active: false,
   x: VIEW_WIDTH / 2,
@@ -35,10 +43,18 @@ const pointer = {
 };
 
 const player = {
-  x: VIEW_WIDTH / 2,
-  y: VIEW_HEIGHT / 2,
-  radius: 17,
-  speed: 260,
+  x: 76,
+  y: GROUND_Y,
+  width: 24,
+  height: 42,
+  velocityX: 0,
+  velocityY: 0,
+  speed: 235,
+  grounded: true,
+  groundedOn: null,
+  facing: 1,
+  walkTime: 0,
+  crouching: false,
   color: "#d1b677",
 };
 
@@ -69,34 +85,112 @@ function pointerPosition(event) {
   };
 }
 
+function playerHasSupport() {
+  const left = player.x - player.width / 2;
+  const right = player.x + player.width / 2;
+
+  if (player.y >= GROUND_Y) return true;
+  return walkablePlatforms.some(
+    (platform) =>
+      player.groundedOn === platform &&
+      right > platform.x &&
+      left < platform.x + platform.width,
+  );
+}
+
 function updatePlayer(deltaTime) {
   let horizontal = 0;
-  let vertical = 0;
-
   if (keys.has("ArrowLeft") || keys.has("KeyA")) horizontal -= 1;
   if (keys.has("ArrowRight") || keys.has("KeyD")) horizontal += 1;
-  if (keys.has("ArrowUp") || keys.has("KeyW")) vertical -= 1;
-  if (keys.has("ArrowDown") || keys.has("KeyS")) vertical += 1;
 
-  if (horizontal !== 0 || vertical !== 0) {
+  if (horizontal === 0 && pointer.active) {
+    const distance = pointer.x - player.x;
+    if (Math.abs(distance) > 8) horizontal = Math.sign(distance);
+    else pointer.active = false;
+  } else if (horizontal !== 0) {
     pointer.active = false;
-    const length = Math.hypot(horizontal, vertical);
-    player.x += (horizontal / length) * player.speed * deltaTime;
-    player.y += (vertical / length) * player.speed * deltaTime;
-  } else if (pointer.active) {
-    const dx = pointer.x - player.x;
-    const dy = pointer.y - player.y;
-    const distance = Math.hypot(dx, dy);
+  }
 
-    if (distance > player.radius * 0.25) {
-      const step = Math.min(player.speed * deltaTime, distance);
-      player.x += (dx / distance) * step;
-      player.y += (dy / distance) * step;
+  const targetVelocity = horizontal * player.speed;
+  const acceleration = horizontal === 0 ? 1900 : 1550;
+  const velocityDifference = targetVelocity - player.velocityX;
+  player.velocityX +=
+    clamp(velocityDifference, -acceleration * deltaTime, acceleration * deltaTime);
+  if (Math.abs(player.velocityX) < 2) player.velocityX = 0;
+
+  if (horizontal !== 0) player.facing = horizontal;
+  if (jumpQueued && player.grounded) {
+    player.velocityY = -555;
+    player.grounded = false;
+    player.groundedOn = null;
+  }
+  jumpQueued = false;
+  player.crouching = keys.has("ArrowDown");
+
+  if (player.grounded && !playerHasSupport()) {
+    player.grounded = false;
+    player.groundedOn = null;
+  }
+
+  const previousFoot = player.y;
+  const previousX = player.x;
+  player.x = clamp(
+    player.x + player.velocityX * deltaTime,
+    player.width / 2,
+    VIEW_WIDTH - player.width / 2,
+  );
+
+  if (player.grounded && !playerHasSupport()) {
+    player.x = previousX;
+    player.velocityX = 0;
+    player.grounded = false;
+    player.groundedOn = null;
+  }
+
+  player.velocityY += PLATFORM_GRAVITY * deltaTime;
+  player.y += player.velocityY * deltaTime;
+  player.grounded = false;
+  player.groundedOn = null;
+
+  const playerLeft = player.x - player.width / 2;
+  const playerRight = player.x + player.width / 2;
+  let landingY = Infinity;
+  let landingPlatform = null;
+
+  if (
+    player.velocityY >= 0 &&
+    previousFoot <= GROUND_Y &&
+    player.y >= GROUND_Y
+  ) {
+    landingY = GROUND_Y;
+  }
+
+  if (player.velocityY >= 0) {
+    for (const platform of walkablePlatforms) {
+      const overlapsPlatform =
+        playerRight > platform.x && playerLeft < platform.x + platform.width;
+      if (
+        overlapsPlatform &&
+        previousFoot <= platform.y &&
+        player.y >= platform.y &&
+        platform.y < landingY
+      ) {
+        landingY = platform.y;
+        landingPlatform = platform;
+      }
     }
   }
 
-  player.x = clamp(player.x, player.radius, VIEW_WIDTH - player.radius);
-  player.y = clamp(player.y, player.radius, VIEW_HEIGHT - player.radius);
+  if (landingY !== Infinity) {
+    player.y = landingY;
+    player.velocityY = 0;
+    player.grounded = true;
+    player.groundedOn = landingPlatform;
+  }
+
+  if (player.grounded && Math.abs(player.velocityX) > 12) {
+    player.walkTime += deltaTime * Math.abs(player.velocityX) * 0.045;
+  }
 }
 
 function drawCloud(x, y, scale, opacity) {
@@ -249,6 +343,46 @@ function drawRain(time) {
   }
 }
 
+function drawWalkablePlatforms() {
+  context.fillStyle = "rgba(18, 38, 26, 0.6)";
+  context.fillRect(0, GROUND_Y, VIEW_WIDTH, VIEW_HEIGHT - GROUND_Y);
+  context.strokeStyle = "rgba(190, 166, 112, 0.78)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(0, GROUND_Y);
+  context.lineTo(VIEW_WIDTH, GROUND_Y);
+  context.stroke();
+
+  for (const platform of walkablePlatforms) {
+    const { x, y, width } = platform;
+    context.fillStyle = "#665f49";
+    context.fillRect(x, y + 5, width, 15);
+    context.fillStyle = "#9c8b65";
+    context.fillRect(x + 4, y + 7, width - 8, 2);
+
+    context.fillStyle = "#385c3b";
+    context.beginPath();
+    context.moveTo(x, y + 5);
+    context.quadraticCurveTo(x + 5, y - 2, x + 12, y);
+    context.lineTo(x + width - 12, y);
+    context.quadraticCurveTo(x + width - 5, y - 2, x + width, y + 5);
+    context.closePath();
+    context.fill();
+
+    context.strokeStyle = "rgba(199, 177, 123, 0.9)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x + 3, y + 5);
+    context.lineTo(x + width - 3, y + 5);
+    context.stroke();
+
+    context.fillStyle = "rgba(212, 193, 139, 0.7)";
+    for (let stone = x + 20; stone < x + width - 8; stone += 38) {
+      context.fillRect(stone, y + 10, 2, 6);
+    }
+  }
+}
+
 function drawEnvironment(time) {
   const scene = LEVEL_SCENES[selectedLevel] || LEVEL_SCENES["THE WOODLAND EDGE"];
   const still = document.documentElement.classList.contains("reduce-motion");
@@ -320,30 +454,82 @@ function drawEnvironment(time) {
 
   context.fillStyle = "rgba(18, 38, 26, 0.38)";
   context.fillRect(0, 500, VIEW_WIDTH, 40);
+  drawWalkablePlatforms();
   drawRain(animationTime);
 }
 
 function drawPlayer() {
-  context.beginPath();
-  context.arc(player.x, player.y, player.radius + 9, 0, Math.PI * 2);
-  context.fillStyle = "rgba(209, 182, 119, 0.13)";
-  context.fill();
+  const crouched = player.crouching && player.grounded;
+  const stride = player.grounded
+    ? Math.sin(player.walkTime) * 5
+    : player.facing * 2;
+  const bodyTop = crouched ? -25 : -31;
+  const headY = crouched ? -31 : -36;
 
   context.beginPath();
-  context.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+  context.ellipse(player.x, player.y + 3, 14, 4, 0, 0, Math.PI * 2);
+  context.fillStyle = "rgba(12, 27, 19, 0.42)";
+  context.fill();
+
+  context.save();
+  context.translate(player.x, player.y);
+  context.scale(player.facing, 1);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+
+  context.strokeStyle = "#453d2f";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(-5, -12);
+  context.lineTo(-5 + stride, -2);
+  context.moveTo(5, -12);
+  context.lineTo(5 - stride, -2);
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(-5 + stride, -2);
+  context.lineTo(-8 + stride, 0);
+  context.moveTo(5 - stride, -2);
+  context.lineTo(8 - stride, 0);
+  context.strokeStyle = "#c5aa70";
+  context.lineWidth = 4;
+  context.stroke();
+
+  context.strokeStyle = "#b9935f";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(-9, bodyTop + 7);
+  context.lineTo(-12 - stride * 0.45, -15);
+  context.moveTo(9, bodyTop + 7);
+  context.lineTo(12 + stride * 0.45, -15);
+  context.stroke();
+
   context.fillStyle = player.color;
+  context.beginPath();
+  context.moveTo(-8, bodyTop + 3);
+  context.quadraticCurveTo(0, bodyTop - 1, 8, bodyTop + 3);
+  context.lineTo(10, -11);
+  context.quadraticCurveTo(0, -7, -10, -11);
+  context.closePath();
   context.fill();
 
   context.beginPath();
-  context.arc(
-    player.x - player.radius * 0.3,
-    player.y - player.radius * 0.3,
-    player.radius * 0.25,
-    0,
-    Math.PI * 2,
-  );
-  context.fillStyle = "rgba(255, 249, 226, 0.75)";
+  context.arc(0, headY, 8, 0, Math.PI * 2);
+  context.fillStyle = "#d8bd8c";
   context.fill();
+  context.beginPath();
+  context.arc(0, headY - 2, 8.5, Math.PI, Math.PI * 2);
+  context.lineTo(8, headY + 1);
+  context.quadraticCurveTo(0, headY + 5, -8, headY + 1);
+  context.closePath();
+  context.fillStyle = "#344b35";
+  context.fill();
+
+  context.fillStyle = "#f4e8c5";
+  context.beginPath();
+  context.arc(3, headY + 1, 1.1, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 }
 
 function render() {
@@ -366,6 +552,16 @@ function closePanel(panel) {
 
 function startGame() {
   document.getElementById("game-level").textContent = selectedLevel;
+  player.x = 76;
+  player.y = GROUND_Y;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.grounded = true;
+  player.groundedOn = null;
+  player.walkTime = 0;
+  jumpQueued = false;
+  keys.clear();
+  pointer.active = false;
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   isPlaying = true;
@@ -448,6 +644,7 @@ document.getElementById("play-button").addEventListener("click", startGame);
 document.getElementById("back-button").addEventListener("click", () => {
   isPlaying = false;
   pointer.active = false;
+  jumpQueued = false;
   keys.clear();
   gameScreen.hidden = true;
   menuScreen.hidden = false;
@@ -493,16 +690,34 @@ window.addEventListener("keydown", (event) => {
     if (openPanel) closePanel(openPanel);
   }
   if (
-    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.code) &&
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(
+      event.code,
+    ) &&
     isPlaying
   ) {
     event.preventDefault();
   }
-  if (isPlaying) keys.add(event.code);
+  if (isPlaying) {
+    if (!event.repeat && ["ArrowUp", "Space"].includes(event.code)) {
+      jumpQueued = true;
+    }
+    if (event.code === "ArrowDown" && player.groundedOn) {
+      player.y += 3;
+      player.velocityY = 80;
+      player.grounded = false;
+      player.groundedOn = null;
+    }
+    keys.add(event.code);
+  }
 });
 
 window.addEventListener("keyup", (event) => {
   keys.delete(event.code);
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
+  jumpQueued = false;
 });
 
 function activatePointer(event) {
