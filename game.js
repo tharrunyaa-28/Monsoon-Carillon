@@ -13,6 +13,7 @@ const TUTORIAL_LEVEL = "THE CARILLON LESSON";
 const MEDIUM_LEVEL = "THE INTERLOCKED CROSSING";
 const FLOOD_LEVEL = "THE FLOODGATE BASIN";
 const HARD_LEVEL = "THE RAINSONG CONFLUENCE";
+const FINAL_LEVEL = "THE MONSOON CROWN";
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
@@ -25,6 +26,7 @@ const LEVEL_SCENES = {
   "THE INTERLOCKED CROSSING": { seed: 23, mistOffset: 18 },
   "THE FLOODGATE BASIN": { seed: 37, mistOffset: -16 },
   "THE RAINSONG CONFLUENCE": { seed: 53, mistOffset: 8 },
+  "THE MONSOON CROWN": { seed: 71, mistOffset: -12 },
   "THE WOODLAND EDGE": { seed: 3, mistOffset: 0 },
   "THE STONE BRIDGE": { seed: 17, mistOffset: 28 },
   "THE LANTERN GROVE": { seed: 31, mistOffset: -22 },
@@ -69,38 +71,70 @@ const floodPuzzles = [
     chordNotes: ["A5", "C6", "E5"],
   },
 ];
-const hardBells = [
-  { x: 92, y: 329, note: "C5", frequency: 523.25, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 140, y: 329, note: "E5", frequency: 659.25, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 188, y: 329, note: "G5", frequency: 783.99, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 236, y: 329, note: "B5", frequency: 987.77, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 382, y: 329, note: "D5", frequency: 587.33, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 430, y: 329, note: "F#5", frequency: 739.99, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 478, y: 329, note: "A5", frequency: 880, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 526, y: 329, note: "C6", frequency: 1046.5, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 662, y: 329, note: "D6", frequency: 1174.66, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 710, y: 329, note: "E6", frequency: 1318.51, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 758, y: 329, note: "G6", frequency: 1567.98, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
-  { x: 806, y: 329, note: "B6", frequency: 1975.53, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+const finalBells = [
+  { x: 70, y: 329, note: "C5", frequency: 523.25, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 130, y: 329, note: "E5", frequency: 659.25, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 190, y: 329, note: "G5", frequency: 783.99, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 295, y: 329, note: "D5", frequency: 587.33, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 355, y: 329, note: "F#5", frequency: 739.99, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 415, y: 329, note: "A5", frequency: 880, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 520, y: 329, note: "B5", frequency: 987.77, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 580, y: 329, note: "C6", frequency: 1046.5, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 640, y: 329, note: "E6", frequency: 1318.51, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 745, y: 329, note: "D6", frequency: 1174.66, rack: "summit", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 805, y: 329, note: "G6", frequency: 1567.98, rack: "summit", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 865, y: 329, note: "B6", frequency: 1975.53, rack: "summit", ringTime: 0, resultTime: 0, strikes: 0 },
 ];
-const hardPuzzles = [
-  { title: "LOWER RAIN CYCLE", notes: ["C5", "E5", "G5", "B5", "G5", "E5"] },
-  { title: "CROSS-RIDGE ECHO", notes: ["D5", "F#5", "A5", "C6", "B5", "A5", "F#5", "D5"] },
+const finalPuzzles = [
   {
-    title: "HIGH-WATER CADENCE",
-    notes: ["G6", "E6", "D6", "C6", "B5", "A5", "G5", "E5", "C5"],
+    title: "LOWER RAIN CYCLE",
+    notes: ["C5", "E5", "G5", "E5", "C5"],
+    chordNotes: ["C5", "E5", "G5"],
+  },
+  {
+    title: "CROSS-RIDGE ECHO",
+    notes: ["D5", "F#5", "A5", "C6", "A5", "F#5"],
+    chordNotes: ["D5", "F#5", "A5", "C6"],
+  },
+  {
+    title: "UPPER RAIN TURN",
+    notes: ["B5", "C6", "E6", "C6", "B5", "A5", "E6"],
+    chordNotes: ["B5", "D5", "F#5", "A5"],
+  },
+  {
+    title: "GRAND MONSOON CADENCE",
+    notes: ["C5", "G5", "D5", "A5", "B5", "E6", "D6", "G6", "B6", "C5"],
     chordNotes: ["C5", "E5", "G5", "C6"],
   },
 ];
+const finalCarillonRacks = [
+  { id: "lower", label: "LOWER RING", beamX: 40, beamWidth: 190, floorY: 438, gearX: 135, gearY: 390 },
+  { id: "middle", label: "MIDDLE RING", beamX: 265, beamWidth: 190, floorY: 392, gearX: 360, gearY: 350 },
+  { id: "upper", label: "UPPER RING", beamX: 490, beamWidth: 190, floorY: 435, gearX: 585, gearY: 390 },
+  { id: "summit", label: "SUMMIT RING", beamX: 715, beamWidth: 190, floorY: 392, gearX: 810, gearY: 350 },
+];
+const hardBellPositions = [82, 152, 222, 364, 434, 504, 646, 716, 786];
+const hardBells = finalBells.slice(0, 9).map((bell, index) => ({
+  ...bell,
+  x: hardBellPositions[index],
+  rack: ["lower", "middle", "upper"][Math.floor(index / 3)],
+}));
+const hardPuzzles = finalPuzzles.slice(0, 3);
 const hardCarillonRacks = [
-  { id: "lower", label: "LOWER RING", beamX: 60, beamWidth: 208, gearX: 164, gearY: 390 },
-  { id: "middle", label: "MIDDLE RING", beamX: 350, beamWidth: 208, gearX: 454, gearY: 350 },
-  { id: "upper", label: "UPPER RING", beamX: 630, beamWidth: 208, gearX: 734, gearY: 390 },
+  { id: "lower", label: "LOWER RING", beamX: 48, beamWidth: 208, floorY: 438, gearX: 152, gearY: 390 },
+  { id: "middle", label: "MIDDLE RING", beamX: 330, beamWidth: 208, floorY: 392, gearX: 434, gearY: 350 },
+  { id: "upper", label: "UPPER RING", beamX: 612, beamWidth: 208, floorY: 435, gearX: 716, gearY: 390 },
 ];
 const acousticGates = [
   { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
   { x: 550, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
   { x: 855, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+];
+const finalGates = [
+  { x: 235, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 460, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 685, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 910, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
 ];
 const FLOOD_START_LEVEL = 535;
 const FLOOD_OVERFLOW_LEVEL = 350;
@@ -152,6 +186,7 @@ let activePuzzleIndex = 0;
 let puzzleStep = 0;
 let puzzleStatus = "ready";
 let puzzleStatusTime = 0;
+let victoryAnimation = null;
 const tutorialProgress = {
   walked: false,
   jumped: false,
@@ -191,6 +226,7 @@ function getLevelBells() {
     return [...bells.slice(0, 3), ...bells.slice(4, 7)];
   }
   if (selectedLevel === HARD_LEVEL) return hardBells;
+  if (selectedLevel === FINAL_LEVEL) return finalBells;
   if (selectedLevel === FLOOD_LEVEL) return bells;
   return bells.slice(0, 4);
 }
@@ -200,6 +236,7 @@ function getLevelPuzzles() {
   if (selectedLevel === MEDIUM_LEVEL) return interconnectedPuzzles;
   if (selectedLevel === FLOOD_LEVEL) return floodPuzzles;
   if (selectedLevel === HARD_LEVEL) return hardPuzzles;
+  if (selectedLevel === FINAL_LEVEL) return finalPuzzles;
   return chordPuzzles;
 }
 
@@ -208,15 +245,18 @@ function getLevelGates() {
   if (selectedLevel === MEDIUM_LEVEL) {
     return [acousticGates[0], acousticGates[2]];
   }
+  if (selectedLevel === HARD_LEVEL) return acousticGates;
+  if (selectedLevel === FINAL_LEVEL) return finalGates;
   return acousticGates;
 }
 
 function isWaterChallengeLevel() {
-  return selectedLevel === FLOOD_LEVEL || selectedLevel === HARD_LEVEL;
+  return [FLOOD_LEVEL, HARD_LEVEL, FINAL_LEVEL].includes(selectedLevel);
 }
 
 function getWaterOverflowLevel() {
-  return selectedLevel === HARD_LEVEL ? 390 : FLOOD_OVERFLOW_LEVEL;
+  if (selectedLevel === FINAL_LEVEL) return 390;
+  return selectedLevel === HARD_LEVEL ? 370 : FLOOD_OVERFLOW_LEVEL;
 }
 
 function pointerPosition(event) {
@@ -305,8 +345,9 @@ function redirectFloodwater() {
 
   floodState.divertedCount += 1;
   floodState.drainTarget = FLOOD_START_LEVEL;
-  const reduction = selectedLevel === HARD_LEVEL ? 1.05 : 0.65;
-  const minimumRiseRate = selectedLevel === HARD_LEVEL ? 1.3 : 0.8;
+  const reduction =
+    selectedLevel === FINAL_LEVEL ? 1.05 : selectedLevel === HARD_LEVEL ? 0.9 : 0.65;
+  const minimumRiseRate = selectedLevel === FINAL_LEVEL ? 1.3 : selectedLevel === HARD_LEVEL ? 1.2 : 0.8;
   floodState.riseRate = Math.max(minimumRiseRate, floodState.riseRate - reduction);
   if (floodState.divertedCount >= getLevelPuzzles().length) {
     floodState.stabilized = true;
@@ -679,15 +720,18 @@ function drawStoneChannels() {
 
 function drawRain(time) {
   const heavyRain = isWaterChallengeLevel();
-  const drops = selectedLevel === HARD_LEVEL
+  const rainFade = selectedLevel === FINAL_LEVEL && victoryAnimation
+    ? 1 - clamp(victoryAnimation.elapsed / victoryAnimation.duration, 0, 1)
+    : 1;
+  const drops = selectedLevel === FINAL_LEVEL
     ? stormDrops
-    : selectedLevel === FLOOD_LEVEL
+    : isWaterChallengeLevel()
       ? monsoonDrops
       : rainDrops;
   context.lineWidth = heavyRain ? 1.4 : 1;
   for (const drop of drops) {
     const y = (drop.y + time * drop.speed) % (VIEW_HEIGHT + drop.length);
-    const opacity = Math.min(0.55, drop.opacity * (heavyRain ? 1.25 : 1));
+    const opacity = Math.min(0.55, drop.opacity * (heavyRain ? 1.25 : 1)) * rainFade;
     context.strokeStyle = `rgba(222, 231, 218, ${opacity})`;
     context.beginPath();
     context.moveTo(drop.x, y);
@@ -968,6 +1012,22 @@ function drawFloodwater(time) {
 
 function traceFloodChannel(index) {
   context.beginPath();
+  if (selectedLevel === FINAL_LEVEL) {
+    const gate = finalGates[index];
+    const endpoints = [110, 345, 590, 830];
+    const endX = endpoints[index];
+    context.moveTo(gate.x, gate.floorY);
+    context.bezierCurveTo(
+      gate.x - 18,
+      gate.floorY + 36,
+      endX + 28,
+      482,
+      endX,
+      530,
+    );
+    return;
+  }
+
   if (index === 0) {
     context.moveTo(306, 438);
     context.bezierCurveTo(282, 464, 233, 482, 192, 530);
@@ -1034,9 +1094,11 @@ function drawFloodGuide() {
   context.font = "600 9px sans-serif";
   context.fillStyle = "#d4bd86";
   context.fillText(
-    selectedLevel === HARD_LEVEL
-      ? "RAINSONG CONFLUENCE  ·  STORM TIDE"
-      : "THE FLOODGATE BASIN  ·  HEAVY RAIN",
+    selectedLevel === FINAL_LEVEL
+      ? "THE MONSOON CROWN  ·  STORM TIDE"
+      : selectedLevel === HARD_LEVEL
+        ? "RAINSONG CONFLUENCE  ·  HIGH WATER"
+        : "THE FLOODGATE BASIN  ·  HEAVY RAIN",
     x + 12,
     y + 16,
   );
@@ -1059,10 +1121,12 @@ function drawFloodGuide() {
   context.font = "9px sans-serif";
   context.fillText(
     floodState.stabilized
-      ? selectedLevel === HARD_LEVEL
-        ? "Three rings aligned. The water is safe."
-        : "Water diverted. The basin is safe."
-      : selectedLevel === HARD_LEVEL
+      ? selectedLevel === FINAL_LEVEL
+        ? "Four rings aligned. The water is safe."
+        : selectedLevel === HARD_LEVEL
+          ? "Three rings aligned. The ridge is safe."
+          : "Water diverted. The basin is safe."
+      : selectedLevel === FINAL_LEVEL || selectedLevel === HARD_LEVEL
         ? "Open gates to slow the storm surge."
         : "Solve each chord to open a drain.",
     x + 12,
@@ -1071,10 +1135,11 @@ function drawFloodGuide() {
 }
 
 function drawHardGuide() {
-  if (selectedLevel !== HARD_LEVEL) return;
+  if (selectedLevel !== HARD_LEVEL && selectedLevel !== FINAL_LEVEL) return;
 
   const x = 340;
   const y = 16;
+  const ringCount = selectedLevel === FINAL_LEVEL ? 4 : 3;
   context.fillStyle = "rgba(20, 35, 25, 0.88)";
   context.fillRect(x, y, 286, 86);
   context.strokeStyle = "rgba(205, 184, 131, 0.46)";
@@ -1083,11 +1148,15 @@ function drawHardGuide() {
   context.textAlign = "left";
   context.font = "600 9px sans-serif";
   context.fillStyle = "#d4bd86";
-  context.fillText("THREE CARILLONS  ·  ONE GEAR TRAIN", x + 12, y + 17);
+  context.fillText(`${ringCount} CARILLONS  ·  ONE GEAR TRAIN`, x + 12, y + 17);
   context.font = "9px sans-serif";
   context.fillStyle = "#e7e2d1";
-  context.fillText("Lower → middle → upper rings", x + 12, y + 39);
-  context.fillText("Each solved phrase opens a gate and slows the surge.", x + 12, y + 59);
+  context.fillText(
+    ringCount === 4 ? "Lower → middle → upper → summit" : "Lower → middle → upper rings",
+    x + 12,
+    y + 39,
+  );
+  context.fillText("Each phrase opens a gate and slows the surge.", x + 12, y + 59);
 }
 
 function drawGear(x, y, radius, rotation, active) {
@@ -1159,11 +1228,12 @@ function drawAcousticMechanisms(time) {
 
   context.lineCap = "round";
   context.lineJoin = "round";
-  if (selectedLevel === HARD_LEVEL) {
+  if ([HARD_LEVEL, FINAL_LEVEL].includes(selectedLevel)) {
+    const racks = selectedLevel === FINAL_LEVEL ? finalCarillonRacks : hardCarillonRacks;
     for (let index = 0; index < gears.length; index += 1) {
-      drawGearLink(hardCarillonRacks[index], gears[index]);
+      drawGearLink(racks[index], gears[index]);
       if (index < gears.length - 1) {
-        drawGearLink(hardCarillonRacks[index], hardCarillonRacks[index + 1]);
+        drawGearLink(racks[index], racks[index + 1]);
         drawGearLink(gears[index], gears[index + 1]);
       }
     }
@@ -1418,17 +1488,22 @@ function drawSecondaryCarillon(time) {
   context.restore();
 }
 
-function drawHardCarillons(time) {
+function drawLinkedCarillons(time) {
   const beamY = 279;
   const reduceMotion = document.documentElement.classList.contains("reduce-motion");
-  const nextNote = hardPuzzles[activePuzzleIndex]?.notes[puzzleStep];
+  const racks = selectedLevel === FINAL_LEVEL ? finalCarillonRacks : hardCarillonRacks;
+  const bellsForLevel = getLevelBells();
+  const puzzles = getLevelPuzzles();
+  const gates = getLevelGates();
+  const nextNote = puzzles[activePuzzleIndex]?.notes[puzzleStep];
 
-  for (const rack of hardCarillonRacks) {
+  for (let index = 0; index < racks.length; index += 1) {
+    const rack = racks[index];
     const beamX = rack.beamX;
     const beamWidth = rack.beamWidth;
-    const floorY = rack.id === "middle" ? 392 : 438;
-    const rackBells = hardBells.filter((bell) => bell.rack === rack.id);
-    const gate = acousticGates[hardCarillonRacks.indexOf(rack)];
+    const floorY = rack.floorY;
+    const rackBells = bellsForLevel.filter((bell) => bell.rack === rack.id);
+    const gate = gates[index];
     const active =
       rackBells.some((bell) => bell.note === nextNote || bell.ringTime > 0) ||
       gate.openTarget > 0;
@@ -1509,8 +1584,8 @@ function drawCarillonOverlay(beamY) {
 }
 
 function drawCarillon(time) {
-  if (selectedLevel === HARD_LEVEL) {
-    drawHardCarillons(time);
+  if ([HARD_LEVEL, FINAL_LEVEL].includes(selectedLevel)) {
+    drawLinkedCarillons(time);
     drawCarillonOverlay(279);
     return;
   }
@@ -1673,6 +1748,7 @@ function drawEnvironment(time) {
   drawRain(animationTime);
   drawTutorialGuide();
   drawInterconnectedGuide();
+  drawHardGuide();
   drawFloodGuide();
 }
 
@@ -1753,6 +1829,7 @@ function drawPlayer() {
 function render() {
   drawEnvironment(sceneTime);
   drawPlayer();
+  if (victoryAnimation) drawGrandVictory();
 }
 
 function showPanel(panelId, trigger) {
@@ -1774,6 +1851,10 @@ function startGame() {
   document.getElementById("game-hint").innerHTML =
     selectedLevel === FLOOD_LEVEL
       ? "Solve each chord to open a sluice and drain the basin. <span>·</span> Jump onto terraces to stay above the rising water."
+      : selectedLevel === FINAL_LEVEL
+        ? "← / → or A / D walk <span>·</span> ↑ / Space jump <span>·</span> Solve four motifs before the storm surge reaches the terraces."
+      : selectedLevel === HARD_LEVEL
+        ? "← / → or A / D walk <span>·</span> ↑ / Space jump <span>·</span> Carry each phrase across three linked carillons."
       : "← / → or A / D to walk <span>·</span> ↑ / Space to jump <span>·</span> Follow the chord notes at top left";
   player.x = 76;
   player.y = GROUND_Y;
@@ -1792,21 +1873,29 @@ function startGame() {
   puzzleStep = 0;
   puzzleStatus = "ready";
   puzzleStatusTime = 0;
+  victoryAnimation = null;
   floodState.waterLevel = FLOOD_START_LEVEL;
   floodState.drainTarget = null;
-  floodState.riseRate = 2.8;
+  floodState.riseRate =
+    selectedLevel === FINAL_LEVEL ? 5 : selectedLevel === HARD_LEVEL ? 4.2 : 2.8;
   floodState.divertedCount = 0;
   floodState.stabilized = false;
   tutorialProgress.walked = false;
   tutorialProgress.jumped = false;
   tutorialProgress.rang = false;
-  bells.forEach((bell) => {
+  [...bells, ...hardBells, ...finalBells].forEach((bell) => {
     bell.ringTime = 0;
     bell.result = "ready";
     bell.resultTime = 0;
     bell.strikes = 0;
   });
   acousticGates.forEach((gate) => {
+    gate.openProgress = 0;
+    gate.openTarget = 0;
+    gate.ringGlow = 0;
+    gate.gearAngle = 0;
+  });
+  finalGates.forEach((gate) => {
     gate.openProgress = 0;
     gate.openTarget = 0;
     gate.ringGlow = 0;
@@ -1823,23 +1912,108 @@ function finishLevel() {
   keys.clear();
   jumpQueued = false;
   pointer.active = false;
+  if (selectedLevel === FINAL_LEVEL) {
+    const reducedMotion = document.documentElement.classList.contains("reduce-motion");
+    victoryAnimation = { elapsed: 0, duration: reducedMotion ? 1.8 : 5.2 };
+    completionScreen.hidden = true;
+    return;
+  }
+
   const isTutorial = selectedLevel === TUTORIAL_LEVEL;
   const isFloodLevel = selectedLevel === FLOOD_LEVEL;
+  const isHardLevel = selectedLevel === HARD_LEVEL;
   document.getElementById("completion-eyebrow").textContent = isTutorial
     ? "LESSON COMPLETE"
     : isFloodLevel
       ? "BASIN STABILIZED"
+      : isHardLevel
+        ? "CONFLUENCE COMPLETE"
       : "PATH COMPLETE";
   document.getElementById("completion-title").textContent = isTutorial
     ? "You found the harmony."
     : isFloodLevel
       ? "The water finds its way."
+      : isHardLevel
+        ? "The ridges answer together."
       : "The carillon sings.";
   document.getElementById("completion-message").textContent = isTutorial
     ? "You walked, jumped, played the C major chord, and opened your first acoustic gate."
     : isFloodLevel
       ? "All three sluices are open, the flood has receded, and the terraces are safe."
+      : isHardLevel
+        ? "Three carillons are linked, each ridge gate is open, and the storm has eased."
       : "Every chord is complete, and all the acoustic gates stand open.";
+  completionScreen.hidden = false;
+  document.getElementById("completion-replay").focus();
+}
+
+function drawGrandVictory() {
+  if (!victoryAnimation) return;
+
+  const progress = clamp(victoryAnimation.elapsed / victoryAnimation.duration, 0, 1);
+  const reduceMotion = document.documentElement.classList.contains("reduce-motion");
+  const pulse = reduceMotion ? 0.5 : 0.5 + Math.sin(victoryAnimation.elapsed * 4) * 0.18;
+  const glow = context.createRadialGradient(480, 246, 30, 480, 246, 490);
+  glow.addColorStop(0, `rgba(224, 196, 126, ${0.22 + pulse * 0.08})`);
+  glow.addColorStop(1, "rgba(224, 196, 126, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+
+  if (!reduceMotion) {
+    for (let rackIndex = 0; rackIndex < finalCarillonRacks.length; rackIndex += 1) {
+      const rack = finalCarillonRacks[rackIndex];
+      const originX = rack.beamX + rack.beamWidth / 2;
+      const originY = 250;
+      for (let ring = 0; ring < 3; ring += 1) {
+        const radius =
+          24 + ((victoryAnimation.elapsed * 95 + ring * 43 + rackIndex * 21) % 150);
+        const alpha = clamp(1 - (radius - 24) / 150, 0, 0.7);
+        context.beginPath();
+        context.arc(originX, originY, radius, 0, Math.PI * 2);
+        context.strokeStyle = `rgba(238, 216, 159, ${alpha})`;
+        context.lineWidth = 2;
+        context.stroke();
+      }
+
+      for (let spark = 0; spark < 18; spark += 1) {
+        const age = victoryAnimation.elapsed - (spark % 6) * 0.12;
+        if (age < 0) continue;
+        const travel = (age % 2.4) / 2.4;
+        const angle = spark * 2.399 + rackIndex * 0.62;
+        const distance = 14 + travel * 112;
+        const x = originX + Math.cos(angle) * distance;
+        const y = originY + Math.sin(angle) * distance * 0.68;
+        const alpha = 1 - travel;
+        context.beginPath();
+        context.arc(x, y, 1.4 + (spark % 3) * 0.35, 0, Math.PI * 2);
+        context.fillStyle = `rgba(255, 237, 188, ${alpha})`;
+        context.fill();
+      }
+    }
+  }
+
+  context.textAlign = "center";
+  context.fillStyle = `rgba(15, 30, 21, ${0.5 * (1 - progress)})`;
+  context.fillRect(128, 178, 704, 102);
+  context.font = "600 27px Georgia, serif";
+  context.fillStyle = "#fff0c8";
+  context.fillText("THE MONSOON BECOMES MUSIC", VIEW_WIDTH / 2, 220);
+  context.font = "600 11px sans-serif";
+  context.fillStyle = "#e7d29a";
+  context.fillText("FOUR CARILLONS  ·  FOUR GATES  ·  ONE SONG", VIEW_WIDTH / 2, 249);
+}
+
+function updateGrandVictory(deltaTime) {
+  if (!victoryAnimation) return;
+
+  victoryAnimation.elapsed += deltaTime;
+  if (victoryAnimation.elapsed < victoryAnimation.duration) return;
+
+  victoryAnimation = null;
+  document.getElementById("completion-eyebrow").textContent = "THE MONSOON CROWN";
+  document.getElementById("completion-title").textContent = "The whole valley sings.";
+  document.getElementById("completion-message").textContent =
+    "Four carillons, four open gates, and a storm turned to song. You have brought the monsoon to harmony.";
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus();
 }
@@ -1848,13 +2022,30 @@ function failFloodLevel() {
   if (!isPlaying) return;
 
   isPlaying = false;
+  victoryAnimation = null;
   keys.clear();
   jumpQueued = false;
   pointer.active = false;
-  document.getElementById("completion-eyebrow").textContent = "THE BASIN OVERFLOWED";
-  document.getElementById("completion-title").textContent = "The rain rose too high.";
+  const isHardLevel = selectedLevel === HARD_LEVEL;
+  const isFinalLevel = selectedLevel === FINAL_LEVEL;
+  document.getElementById("completion-eyebrow").textContent =
+    isFinalLevel
+      ? "THE CROWN GATE FLOODED"
+      : isHardLevel
+        ? "THE RIDGE CHANNELS FLOODED"
+        : "THE BASIN OVERFLOWED";
+  document.getElementById("completion-title").textContent =
+    isFinalLevel
+      ? "The storm broke the chain."
+      : isHardLevel
+        ? "The ridge gates fell silent."
+        : "The rain rose too high.";
   document.getElementById("completion-message").textContent =
-    "The flood reached the terraces before all three sluices were opened. Try again and keep moving to higher ground.";
+    isFinalLevel
+      ? "The surge reached the crown terraces before all four gates were opened. Rebuild the gear chain and play each motif sooner."
+      : isHardLevel
+        ? "The rising water overtook the ridge before all three gates were opened. Retry the linked motifs and keep moving to higher ground."
+        : "The flood reached the terraces before all three sluices were opened. Try again and keep moving to higher ground.";
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus();
 }
@@ -2086,12 +2277,15 @@ function gameLoop(currentTime) {
       isPlaying &&
       activePuzzleIndex >= getLevelPuzzles().length &&
       getLevelGates().every((gate) => gate.openProgress >= 0.985) &&
-      (selectedLevel !== FLOOD_LEVEL ||
+      (!isWaterChallengeLevel() ||
         (floodState.stabilized &&
           floodState.waterLevel >= FLOOD_START_LEVEL - 0.1))
     ) {
       finishLevel();
     }
+  }
+  updateGrandVictory(deltaTime);
+  if (isPlaying || victoryAnimation) {
     render();
   }
   requestAnimationFrame(gameLoop);
