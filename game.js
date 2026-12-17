@@ -41,6 +41,11 @@ const chordPuzzles = [
   { title: "OPEN FIFTH", notes: ["C5", "G5", "C6"] },
   { title: "MONSOON CADENCE", notes: ["C5", "E5", "G5", "C6"] },
 ];
+const acousticGates = [
+  { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 550, floorY: 392, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+  { x: 855, floorY: 435, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
+];
 
 canvas.width = VIEW_WIDTH;
 canvas.height = VIEW_HEIGHT;
@@ -196,6 +201,7 @@ function registerPuzzleStrike(bell) {
   puzzleStatusTime = 1.5;
   if (puzzleStep === puzzle.notes.length) {
     puzzleStep = 0;
+    acousticGates[activePuzzleIndex].openTarget = 1;
     activePuzzleIndex += 1;
     puzzleStatus = "solved";
     return {
@@ -226,6 +232,28 @@ function strikeBell(bell) {
     playBellChord(result.notes);
   } else {
     playBellTone(bell.frequency);
+  }
+}
+
+function updateAcousticMechanisms(deltaTime) {
+  const reduceMotion = document.documentElement.classList.contains("reduce-motion");
+  for (let index = 0; index < acousticGates.length; index += 1) {
+    const gate = acousticGates[index];
+    const ringTarget =
+      gate.openTarget || index === activePuzzleIndex ? 1 : 0.12;
+
+    if (reduceMotion) {
+      gate.openProgress = gate.openTarget;
+      gate.ringGlow = ringTarget;
+      continue;
+    }
+
+    const easing = 1 - Math.exp(-5 * deltaTime);
+    gate.openProgress += (gate.openTarget - gate.openProgress) * easing;
+    gate.ringGlow += (ringTarget - gate.ringGlow) * easing;
+    if (gate.openTarget || index === activePuzzleIndex) {
+      gate.gearAngle += deltaTime * (gate.openTarget ? 3.8 : 0.28);
+    }
   }
 }
 
@@ -627,6 +655,142 @@ function drawPuzzleProgress() {
   context.fillText(`${puzzleStep}/${notes.length}`, panelX + panelWidth - 10, chipY + 3);
 }
 
+function drawGear(x, y, radius, rotation, active) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(rotation);
+  context.beginPath();
+  for (let point = 0; point < 32; point += 1) {
+    const angle = (point / 32) * Math.PI * 2;
+    const pointRadius = point % 2 === 0 ? radius : radius * 0.78;
+    const pointX = Math.cos(angle) * pointRadius;
+    const pointY = Math.sin(angle) * pointRadius;
+    if (point === 0) context.moveTo(pointX, pointY);
+    else context.lineTo(pointX, pointY);
+  }
+  context.closePath();
+  context.fillStyle = active ? "#a88a53" : "#59624c";
+  context.fill();
+  context.strokeStyle = active ? "#e1c47f" : "#8a8669";
+  context.lineWidth = 1.5;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(0, 0, radius * 0.48, 0, Math.PI * 2);
+  context.fillStyle = "#344330";
+  context.fill();
+  context.strokeStyle = active ? "#e1c47f" : "#8a8669";
+  context.stroke();
+
+  context.fillStyle = active ? "#e1c47f" : "#9c9877";
+  for (let hole = 0; hole < 6; hole += 1) {
+    const angle = (hole / 6) * Math.PI * 2;
+    context.beginPath();
+    context.arc(
+      Math.cos(angle) * radius * 0.72,
+      Math.sin(angle) * radius * 0.72,
+      1.1,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawAcousticMechanisms(time) {
+  const gears = acousticGates.map((gate) => ({
+    x: gate.x - 34,
+    y: gate.floorY - 49,
+  }));
+
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(gears[0].x, gears[0].y);
+  context.quadraticCurveTo(411, 320, gears[1].x, gears[1].y);
+  context.quadraticCurveTo(703, 318, gears[2].x, gears[2].y);
+  context.strokeStyle = "rgba(54, 48, 35, 0.9)";
+  context.lineWidth = 6;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(gears[0].x, gears[0].y);
+  context.quadraticCurveTo(411, 320, gears[1].x, gears[1].y);
+  context.quadraticCurveTo(703, 318, gears[2].x, gears[2].y);
+  context.strokeStyle = "rgba(186, 157, 97, 0.75)";
+  context.lineWidth = 1.5;
+  context.stroke();
+
+  for (let index = 0; index < acousticGates.length; index += 1) {
+    const gate = acousticGates[index];
+    const top = gate.floorY - 108;
+    const panelHeight = 82;
+    const isActive = index === activePuzzleIndex;
+    const isOpen = gate.openProgress > 0.92;
+    const ringX = gate.x + 27;
+    const ringY = top + 10;
+
+    context.fillStyle = "#544a35";
+    context.fillRect(gate.x - 25, top, 6, gate.floorY - top);
+    context.fillRect(gate.x + 19, top, 6, gate.floorY - top);
+    context.fillRect(gate.x - 30, top - 5, 60, 8);
+    context.fillStyle = "#c2a56b";
+    context.fillRect(gate.x - 27, top - 4, 54, 2);
+    context.fillStyle = "#78684a";
+    context.fillRect(gate.x - 29, gate.floorY - 3, 58, 4);
+
+    const panelTop = gate.floorY - panelHeight - gate.openProgress * 104;
+    if (gate.openProgress < 0.98) {
+      const barrierAlpha = (1 - gate.openProgress) * (isActive ? 0.6 : 0.34);
+      context.fillStyle = `rgba(208, 190, 132, ${barrierAlpha})`;
+      context.fillRect(gate.x - 4, panelTop, 8, panelHeight);
+      context.strokeStyle = `rgba(230, 213, 159, ${barrierAlpha + 0.12})`;
+      context.lineWidth = 1.5;
+      for (let wave = 0; wave < 3; wave += 1) {
+        const waveY = panelTop + 16 + wave * 25;
+        context.beginPath();
+        context.moveTo(gate.x - 22, waveY);
+        context.bezierCurveTo(
+          gate.x - 9,
+          waveY - 9,
+          gate.x + 9,
+          waveY + 9,
+          gate.x + 22,
+          waveY,
+        );
+        context.stroke();
+      }
+    }
+
+    const ringPulse = 1 + (isActive ? Math.sin(time * 4) * 0.08 : 0);
+    const ringColor = isOpen ? "#c9dda5" : isActive ? "#e5cb8d" : "#899078";
+    context.save();
+    context.globalAlpha = 0.48 + gate.ringGlow * 0.52;
+    context.strokeStyle = ringColor;
+    context.lineWidth = isActive ? 3 : 2;
+    context.beginPath();
+    context.arc(ringX, ringY, 12 * ringPulse, 0, Math.PI * 2);
+    context.stroke();
+    context.beginPath();
+    context.arc(ringX, ringY, 5, 0, Math.PI * 2);
+    context.fillStyle = ringColor;
+    context.fill();
+    context.restore();
+
+    context.fillStyle = isOpen ? "#d8e6b6" : "#d3c59c";
+    context.font = "8px sans-serif";
+    context.textAlign = "center";
+    context.fillText(isOpen ? "OPEN" : `GATE ${index + 1}`, gate.x, gate.floorY + 17);
+    drawGear(
+      gears[index].x,
+      gears[index].y,
+      13,
+      gate.gearAngle,
+      isActive || gate.openTarget > 0,
+    );
+  }
+}
+
 function drawCarillon(time) {
   const beamX = 359;
   const beamY = 279;
@@ -890,6 +1054,7 @@ function drawEnvironment(time) {
   context.fillStyle = "rgba(18, 38, 26, 0.38)";
   context.fillRect(0, 500, VIEW_WIDTH, 40);
   drawWalkablePlatforms();
+  drawAcousticMechanisms(animationTime);
   drawCarillon(animationTime);
   drawRain(animationTime);
 }
@@ -1010,6 +1175,12 @@ function startGame() {
     bell.result = "ready";
     bell.resultTime = 0;
     bell.strikes = 0;
+  });
+  acousticGates.forEach((gate) => {
+    gate.openProgress = 0;
+    gate.openTarget = 0;
+    gate.ringGlow = 0;
+    gate.gearAngle = 0;
   });
   menuScreen.hidden = true;
   gameScreen.hidden = false;
@@ -1226,6 +1397,7 @@ function gameLoop(currentTime) {
 
   if (isPlaying) {
     updatePlayer(deltaTime);
+    updateAcousticMechanisms(deltaTime);
     render();
   }
   requestAnimationFrame(gameLoop);
