@@ -368,6 +368,40 @@ p {
   margin-bottom: 16px;
 }
 
+.game-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar-action {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid rgba(238, 233, 217, 0.18);
+  background: rgba(18, 35, 28, 0.58);
+  color: rgba(238, 233, 217, 0.76);
+  font-size: 10px;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.toolbar-action > span:first-child {
+  color: var(--gold);
+  font-size: 15px;
+}
+
+.toolbar-action:hover {
+  border-color: rgba(197, 170, 112, 0.62);
+  background: rgba(197, 170, 112, 0.1);
+  color: var(--cream);
+}
+
+.toolbar-action--pause {
+  border-color: rgba(197, 170, 112, 0.36);
+}
+
 .back-button {
   gap: 9px;
   padding: 8px 0;
@@ -387,10 +421,158 @@ p {
   color: var(--gold);
   font-size: 9px;
   letter-spacing: 0.2em;
+  text-align: center;
 }
 
 .sound-toggle--game {
   font-size: 11px;
+}
+
+.game-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.55fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.game-status__panel {
+  min-width: 0;
+  padding: 11px 15px;
+  border: 1px solid rgba(211, 198, 157, 0.24);
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(100, 124, 92, 0.12), transparent 50%),
+    rgba(18, 35, 28, 0.82);
+}
+
+.game-status__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.game-status__label,
+.game-status__step {
+  color: var(--gold);
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+}
+
+.game-status__step {
+  color: rgba(238, 233, 217, 0.64);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.game-status__title {
+  margin: 4px 0 8px;
+  color: var(--cream);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.puzzle-sequence,
+.harmony-progress {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.puzzle-sequence {
+  min-height: 25px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(197, 170, 112, 0.48) transparent;
+}
+
+.puzzle-sequence li {
+  display: grid;
+  width: 28px;
+  height: 24px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(238, 233, 217, 0.17);
+  background: rgba(238, 233, 217, 0.035);
+  color: rgba(238, 233, 217, 0.76);
+  font-size: 9px;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.puzzle-sequence li.is-played {
+  border-color: rgba(147, 177, 119, 0.65);
+  background: rgba(147, 177, 119, 0.17);
+  color: #d9e8c1;
+}
+
+.puzzle-sequence li.is-next {
+  border-color: var(--gold);
+  background: rgba(197, 170, 112, 0.13);
+  color: #fff0c8;
+}
+
+.puzzle-sequence li.is-wrong {
+  border-color: #df8978;
+  color: #f0ad9e;
+}
+
+.puzzle-sequence li.puzzle-sequence__complete {
+  width: auto;
+  padding: 0 9px;
+  border-color: rgba(147, 177, 119, 0.5);
+  color: #d9e8c1;
+}
+
+.harmony-progress {
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.harmony-progress span {
+  width: 15px;
+  height: 3px;
+  background: rgba(238, 233, 217, 0.18);
+}
+
+.harmony-progress span.is-complete {
+  background: #c5aa70;
+}
+
+.water-status {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.water-meter {
+  height: 7px;
+  overflow: hidden;
+  margin-top: 13px;
+  border: 1px solid rgba(238, 233, 217, 0.12);
+  background: rgba(238, 233, 217, 0.08);
+}
+
+.water-meter > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #93b177, #d5c487);
+  transition: width 180ms ease, background 180ms ease;
+}
+
+.water-status.is-danger .water-meter > span {
+  background: linear-gradient(90deg, #e1bc78, #d77d6e);
+}
+
+.water-status__message {
+  min-height: 12px;
+  margin: 8px 0 0;
+  color: rgba(238, 233, 217, 0.64);
+  font-size: 9px;
 }
 
 .canvas-wrap {
@@ -443,6 +625,35 @@ p {
     radial-gradient(ellipse at 100% 0, rgba(100, 124, 92, 0.18), transparent 46%),
     var(--panel);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.38);
+}
+
+.panel-backdrop.is-victory .dialog-card {
+  border-color: rgba(209, 184, 121, 0.54);
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(197, 170, 112, 0.25), transparent 50%),
+    var(--panel);
+}
+
+.panel-backdrop.is-failure .dialog-card {
+  border-color: rgba(201, 127, 105, 0.48);
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(164, 91, 73, 0.2), transparent 50%),
+    var(--panel);
+}
+
+.dialog-card--pause {
+  width: min(100%, 440px);
+}
+
+.pause-actions {
+  gap: 8px;
+}
+
+.pause-shortcut {
+  margin: 22px 0 0;
+  color: rgba(238, 233, 217, 0.54);
+  font-size: 9px;
+  text-align: center;
 }
 
 .dialog-close {
@@ -683,6 +894,45 @@ kbd {
 
   .game-toolbar__level {
     display: none;
+  }
+
+  .game-toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .game-toolbar__actions {
+    gap: 5px;
+    margin-left: auto;
+  }
+
+  .toolbar-action {
+    min-width: 34px;
+    min-height: 32px;
+    justify-content: center;
+    padding: 5px 7px;
+  }
+
+  .toolbar-action__label,
+  .sound-toggle--game > span:last-child {
+    display: none;
+  }
+
+  .sound-toggle--game {
+    width: 34px;
+    height: 32px;
+    justify-content: center;
+    padding: 5px;
+  }
+
+  .game-status {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .game-status__panel {
+    padding: 9px 11px;
   }
 
   .game-screen {

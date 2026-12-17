@@ -187,12 +187,15 @@ let puzzleStep = 0;
 let puzzleStatus = "ready";
 let puzzleStatusTime = 0;
 let victoryAnimation = null;
+let isPaused = false;
+let lastWaterStatus = "";
 const tutorialProgress = {
   walked: false,
   jumped: false,
   rang: false,
 };
 const completionScreen = document.getElementById("completion-screen");
+const pauseScreen = document.getElementById("pause-screen");
 
 const rainDrops = Array.from({ length: 92 }, (_, index) => ({
   x: (index * 137.5) % VIEW_WIDTH,
@@ -257,6 +260,91 @@ function isWaterChallengeLevel() {
 function getWaterOverflowLevel() {
   if (selectedLevel === FINAL_LEVEL) return 390;
   return selectedLevel === HARD_LEVEL ? 370 : FLOOD_OVERFLOW_LEVEL;
+}
+
+function updatePuzzleStatus() {
+  const puzzles = getLevelPuzzles();
+  const complete = activePuzzleIndex >= puzzles.length;
+  const puzzle = puzzles[activePuzzleIndex];
+  const sequence = document.getElementById("puzzle-sequence");
+  const harmonyProgress = document.getElementById("harmony-progress");
+
+  document.getElementById("harmony-count").textContent = complete
+    ? `HARMONIES ${puzzles.length} / ${puzzles.length}`
+    : `HARMONY ${activePuzzleIndex + 1} / ${puzzles.length}`;
+  document.getElementById("puzzle-title").textContent = complete
+    ? "ALL HARMONIES RESOLVED"
+    : puzzle.title;
+  document.getElementById("puzzle-step").textContent = complete
+    ? "GATES OPEN"
+    : `${puzzleStep} / ${puzzle.notes.length} NOTES`;
+
+  sequence.replaceChildren();
+  if (complete) {
+    const message = document.createElement("li");
+    message.className = "puzzle-sequence__complete";
+    message.textContent = "The carillon is yours to play.";
+    sequence.append(message);
+  } else {
+    puzzle.notes.forEach((note, index) => {
+      const step = document.createElement("li");
+      const played = index < puzzleStep;
+      const next = index === puzzleStep;
+      step.textContent = note;
+      if (played) step.classList.add("is-played");
+      if (next) step.classList.add("is-next");
+      if (next && puzzleStatus === "incorrect" && puzzleStatusTime > 0) {
+        step.classList.add("is-wrong");
+      }
+      sequence.append(step);
+    });
+  }
+
+  harmonyProgress.replaceChildren();
+  for (let index = 0; index < puzzles.length; index += 1) {
+    const segment = document.createElement("span");
+    segment.setAttribute("aria-hidden", "true");
+    if (index < activePuzzleIndex) segment.classList.add("is-complete");
+    harmonyProgress.append(segment);
+  }
+  harmonyProgress.setAttribute(
+    "aria-label",
+    `${activePuzzleIndex} of ${puzzles.length} harmonies complete`,
+  );
+}
+
+function updateWaterStatus() {
+  const waterPanel = document.getElementById("water-status");
+  waterPanel.hidden = !isWaterChallengeLevel();
+  if (!isWaterChallengeLevel()) {
+    lastWaterStatus = "";
+    return;
+  }
+
+  const risk = clamp(
+    (FLOOD_START_LEVEL - floodState.waterLevel) /
+      (FLOOD_START_LEVEL - getWaterOverflowLevel()),
+    0,
+    1,
+  );
+  const percent = Math.round(risk * 100);
+  const puzzles = getLevelPuzzles();
+  const label = selectedLevel === FLOOD_LEVEL ? "WATERLINE" : "STORM SURGE";
+  const message = floodState.stabilized
+    ? "Water is receding. The terraces are safe."
+    : percent >= 72
+      ? "High water. Reach a terrace and open the next gate."
+      : `Open gates to divert the water · ${floodState.divertedCount}/${puzzles.length}`;
+  const signature = `${percent}:${floodState.divertedCount}:${floodState.stabilized}:${label}`;
+  if (signature === lastWaterStatus) return;
+
+  lastWaterStatus = signature;
+  document.getElementById("water-label").textContent = label;
+  document.getElementById("water-reading").textContent = `${percent}%`;
+  document.getElementById("water-message").textContent = message;
+  document.getElementById("water-meter").setAttribute("aria-valuenow", String(percent));
+  document.getElementById("water-meter-fill").style.width = `${percent}%`;
+  waterPanel.classList.toggle("is-danger", percent >= 72);
 }
 
 function pointerPosition(event) {
@@ -406,6 +494,7 @@ function strikeBell(bell) {
   bell.result = result.status;
   bellFeedback = `${result.message}${soundEnabled ? "" : "  ·  SOUND OFF"}`;
   bellFeedbackTime = 1.8;
+  updatePuzzleStatus();
 
   if (result.status === "solved") {
     playBellChord(result.notes);
@@ -477,7 +566,7 @@ function playerHasSupport() {
 }
 
 function updatePlayer(deltaTime) {
-  for (const bell of bells) {
+  for (const bell of getLevelBells()) {
     bell.ringTime = Math.max(0, bell.ringTime - deltaTime);
     bell.resultTime = Math.max(0, bell.resultTime - deltaTime);
   }
@@ -778,105 +867,6 @@ function drawWalkablePlatforms() {
       context.fillRect(stone, y + 10, 2, 6);
     }
   }
-}
-
-function drawPuzzleProgress() {
-  const panelX = 16;
-  const panelY = 16;
-  const panelWidth = 282;
-  const panelHeight = 91;
-  const puzzles = getLevelPuzzles();
-  const complete = activePuzzleIndex >= puzzles.length;
-  const puzzle = puzzles[activePuzzleIndex];
-  const statusColor =
-    puzzleStatus === "incorrect" && puzzleStatusTime > 0
-      ? "#df8978"
-      : puzzleStatus === "solved" || complete
-        ? "#e5cb8d"
-        : "#c8d7aa";
-
-  context.fillStyle = "rgba(20, 35, 25, 0.84)";
-  context.fillRect(panelX, panelY, panelWidth, panelHeight);
-  context.strokeStyle = "rgba(205, 184, 131, 0.46)";
-  context.lineWidth = 1;
-  context.strokeRect(panelX + 0.5, panelY + 0.5, panelWidth - 1, panelHeight - 1);
-
-  context.textAlign = "left";
-  context.font = "600 9px sans-serif";
-  context.fillStyle = "#d4bd86";
-  context.fillText(
-    `HARMONIES  ${Math.min(activePuzzleIndex, puzzles.length)} / ${puzzles.length}`,
-    panelX + 11,
-    panelY + 15,
-  );
-
-  for (let index = 0; index < puzzles.length; index += 1) {
-    const x = panelX + 215 + index * 17;
-    context.fillStyle = index < activePuzzleIndex ? "#d7bd7e" : "rgba(238, 233, 217, 0.22)";
-    context.fillRect(x, panelY + 10, 12, 4);
-  }
-
-  context.font = "600 11px sans-serif";
-  context.fillStyle = statusColor;
-  const title = complete
-    ? "ALL HARMONIES RESOLVED · FREE PLAY"
-    : puzzleStatus === "solved" && puzzleStatusTime > 0
-      ? `${puzzles[activePuzzleIndex - 1].title} COMPLETE`
-      : puzzle.title;
-  context.fillText(title, panelX + 11, panelY + 33);
-
-  if (complete) {
-    context.font = "10px sans-serif";
-    context.fillStyle = "#c8d7aa";
-    context.fillText("The carillon is yours to play.", panelX + 11, panelY + 65);
-    return;
-  }
-
-  const notes = puzzle.notes;
-  const chipY = panelY + 67;
-  const chipStart = panelX + 22;
-  const chipSpacing =
-    notes.length > 1
-      ? Math.min(48, (panelWidth - 82) / (notes.length - 1))
-      : 0;
-  for (let index = 0; index < notes.length; index += 1) {
-    const chipX = chipStart + index * chipSpacing;
-    const isPlayed = index < puzzleStep;
-    const isNext = index === puzzleStep;
-    const isWrong = puzzleStatus === "incorrect" && puzzleStatusTime > 0 && isNext;
-
-    if (index > 0) {
-      context.fillStyle = "rgba(238, 233, 217, 0.48)";
-      context.font = "10px sans-serif";
-      context.textAlign = "center";
-      context.fillText("›", chipX - 24, chipY + 3);
-    }
-
-    context.beginPath();
-    context.arc(chipX, chipY, 12, 0, Math.PI * 2);
-    context.fillStyle = isPlayed
-      ? "rgba(147, 177, 119, 0.82)"
-      : isNext
-        ? "rgba(197, 170, 112, 0.2)"
-        : "rgba(238, 233, 217, 0.07)";
-    context.fill();
-    context.strokeStyle = isWrong
-      ? "#df8978"
-      : isNext
-        ? "#e5cb8d"
-        : "rgba(238, 233, 217, 0.25)";
-    context.lineWidth = isNext ? 1.5 : 1;
-    context.stroke();
-    context.fillStyle = isNext ? "#fff0c8" : "#e4e0d1";
-    context.font = "9px sans-serif";
-    context.textAlign = "center";
-    context.fillText(notes[index], chipX, chipY + 3);
-  }
-
-  context.textAlign = "right";
-  context.font = "9px sans-serif";
-  context.fillStyle = "#d4bd86";
-  context.fillText(`${puzzleStep}/${notes.length}`, panelX + panelWidth - 10, chipY + 3);
 }
 
 function drawTutorialGuide() {
@@ -1567,8 +1557,6 @@ function drawCarillonOverlay(beamY) {
     context.fillText(prompt, promptX + promptWidth / 2, promptY + 13);
   }
 
-  drawPuzzleProgress();
-
   if (bellFeedbackTime > 0) {
     const fade = Math.min(1, bellFeedbackTime * 2);
     context.font = "600 13px sans-serif";
@@ -1749,7 +1737,6 @@ function drawEnvironment(time) {
   drawTutorialGuide();
   drawInterconnectedGuide();
   drawHardGuide();
-  drawFloodGuide();
 }
 
 function drawPlayer() {
@@ -1845,8 +1832,55 @@ function closePanel(panel) {
   if (trigger) trigger.focus();
 }
 
+function pauseGame() {
+  if (!isPlaying) return;
+
+  isPlaying = false;
+  isPaused = true;
+  keys.clear();
+  jumpQueued = false;
+  pointer.active = false;
+  hoveredBell = null;
+  document.getElementById("pause-level").textContent = selectedLevel;
+  document.getElementById("pause-button").setAttribute("aria-pressed", "true");
+  document.getElementById("pause-button").setAttribute("aria-label", "Resume game");
+  pauseScreen.hidden = false;
+  document.getElementById("resume-button").focus();
+}
+
+function resumeGame() {
+  if (!isPaused) return;
+
+  isPaused = false;
+  isPlaying = true;
+  pauseScreen.hidden = true;
+  document.getElementById("pause-button").setAttribute("aria-pressed", "false");
+  document.getElementById("pause-button").setAttribute("aria-label", "Pause game");
+  document.getElementById("pause-button").focus();
+}
+
+function openLevelSelectionFromGame() {
+  isPlaying = false;
+  isPaused = false;
+  victoryAnimation = null;
+  keys.clear();
+  jumpQueued = false;
+  pointer.active = false;
+  hoveredBell = null;
+  pauseScreen.hidden = true;
+  completionScreen.hidden = true;
+  gameScreen.hidden = true;
+  menuScreen.hidden = false;
+  showPanel("levels-panel", document.getElementById("play-button"));
+}
+
 function startGame() {
   completionScreen.hidden = true;
+  pauseScreen.hidden = true;
+  completionScreen.classList.remove("is-victory", "is-failure");
+  isPaused = false;
+  document.getElementById("pause-button").setAttribute("aria-pressed", "false");
+  document.getElementById("pause-button").setAttribute("aria-label", "Pause game");
   document.getElementById("game-level").textContent = selectedLevel;
   document.getElementById("game-hint").innerHTML =
     selectedLevel === FLOOD_LEVEL
@@ -1901,6 +1935,9 @@ function startGame() {
     gate.ringGlow = 0;
     gate.gearAngle = 0;
   });
+  lastWaterStatus = "";
+  updatePuzzleStatus();
+  updateWaterStatus();
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   isPlaying = true;
@@ -1909,12 +1946,16 @@ function startGame() {
 
 function finishLevel() {
   isPlaying = false;
+  isPaused = false;
+  pauseScreen.hidden = true;
   keys.clear();
   jumpQueued = false;
   pointer.active = false;
   if (selectedLevel === FINAL_LEVEL) {
     const reducedMotion = document.documentElement.classList.contains("reduce-motion");
     victoryAnimation = { elapsed: 0, duration: reducedMotion ? 1.8 : 5.2 };
+    completionScreen.classList.remove("is-failure");
+    completionScreen.classList.add("is-victory");
     completionScreen.hidden = true;
     return;
   }
@@ -1943,6 +1984,8 @@ function finishLevel() {
       : isHardLevel
         ? "Three carillons are linked, each ridge gate is open, and the storm has eased."
       : "Every chord is complete, and all the acoustic gates stand open.";
+  completionScreen.classList.remove("is-failure");
+  completionScreen.classList.add("is-victory");
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus();
 }
@@ -2014,6 +2057,8 @@ function updateGrandVictory(deltaTime) {
   document.getElementById("completion-title").textContent = "The whole valley sings.";
   document.getElementById("completion-message").textContent =
     "Four carillons, four open gates, and a storm turned to song. You have brought the monsoon to harmony.";
+  completionScreen.classList.remove("is-failure");
+  completionScreen.classList.add("is-victory");
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus();
 }
@@ -2022,7 +2067,9 @@ function failFloodLevel() {
   if (!isPlaying) return;
 
   isPlaying = false;
+  isPaused = false;
   victoryAnimation = null;
+  pauseScreen.hidden = true;
   keys.clear();
   jumpQueued = false;
   pointer.active = false;
@@ -2046,6 +2093,8 @@ function failFloodLevel() {
       : isHardLevel
         ? "The rising water overtook the ridge before all three gates were opened. Retry the linked motifs and keep moving to higher ground."
         : "The flood reached the terraces before all three sluices were opened. Try again and keep moving to higher ground.";
+  completionScreen.classList.remove("is-victory");
+  completionScreen.classList.add("is-failure");
   completionScreen.hidden = false;
   document.getElementById("completion-replay").focus();
 }
@@ -2123,17 +2172,20 @@ soundButtons.forEach((button) => {
 soundSwitch.addEventListener("click", () => setSoundEnabled(!soundEnabled));
 
 document.getElementById("play-button").addEventListener("click", startGame);
+document.getElementById("pause-button").addEventListener("click", pauseGame);
+document.getElementById("resume-button").addEventListener("click", resumeGame);
+document.getElementById("restart-button").addEventListener("click", startGame);
+document.getElementById("pause-restart-button").addEventListener("click", startGame);
+document.getElementById("pause-levels-button").addEventListener("click", openLevelSelectionFromGame);
 document.getElementById("completion-replay").addEventListener("click", () => {
   startGame();
 });
-document.getElementById("completion-levels").addEventListener("click", () => {
-  completionScreen.hidden = true;
-  gameScreen.hidden = true;
-  menuScreen.hidden = false;
-  showPanel("levels-panel", document.getElementById("play-button"));
-});
+document.getElementById("completion-levels").addEventListener("click", openLevelSelectionFromGame);
 document.getElementById("back-button").addEventListener("click", () => {
   isPlaying = false;
+  isPaused = false;
+  victoryAnimation = null;
+  pauseScreen.hidden = true;
   pointer.active = false;
   hoveredBell = null;
   jumpQueued = false;
@@ -2150,6 +2202,10 @@ document.querySelectorAll("[data-panel]").forEach((button) => {
 document.querySelectorAll(".panel-backdrop").forEach((panel) => {
   panel.addEventListener("click", (event) => {
     if (panel === completionScreen) return;
+    if (panel === pauseScreen) {
+      if (event.target === panel) resumeGame();
+      return;
+    }
     if (event.target === panel || event.target.closest(".dialog-close")) {
       closePanel(panel);
     }
@@ -2181,8 +2237,22 @@ updateSoundControls();
 
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape") {
+    if (isPlaying) {
+      pauseGame();
+      return;
+    }
+    if (isPaused) {
+      resumeGame();
+      return;
+    }
     const openPanel = document.querySelector(".panel-backdrop:not([hidden])");
     if (openPanel && openPanel !== completionScreen) closePanel(openPanel);
+  }
+  if (event.code === "KeyP" && (isPlaying || isPaused)) {
+    event.preventDefault();
+    if (isPlaying) pauseGame();
+    else resumeGame();
+    return;
   }
   if (
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space", "KeyE"].includes(event.code) &&
@@ -2220,6 +2290,7 @@ window.addEventListener("keyup", (event) => {
 window.addEventListener("blur", () => {
   keys.clear();
   jumpQueued = false;
+  if (isPlaying) pauseGame();
 });
 
 function activatePointer(event) {
@@ -2267,11 +2338,16 @@ let previousTime = 0;
 function gameLoop(currentTime) {
   const deltaTime = Math.min((currentTime - previousTime) / 1000, 0.1);
   previousTime = currentTime;
-  sceneTime += deltaTime;
+  if (isPlaying || victoryAnimation) sceneTime += deltaTime;
 
   if (isPlaying) {
+    const previousPuzzleStatusTime = puzzleStatusTime;
     updatePlayer(deltaTime);
+    if (previousPuzzleStatusTime > 0 && puzzleStatusTime === 0) {
+      updatePuzzleStatus();
+    }
     updateFloodwater(deltaTime);
+    updateWaterStatus();
     updateAcousticMechanisms(deltaTime);
     if (
       isPlaying &&

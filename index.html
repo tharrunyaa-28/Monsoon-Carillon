@@ -90,11 +90,40 @@
             <span aria-hidden="true">←</span> Main menu
           </button>
           <p class="game-toolbar__level" id="game-level">THE WOODLAND EDGE</p>
-          <button class="sound-toggle sound-toggle--game" id="game-sound-toggle" type="button" aria-pressed="false">
-            <span class="sound-toggle__icon" aria-hidden="true">♫</span>
-            <span>Sound <span class="game-sound-state">off</span></span>
-          </button>
+          <div class="game-toolbar__actions" aria-label="Game controls">
+            <button class="toolbar-action" id="restart-button" type="button" aria-label="Restart level" title="Restart level">
+              <span aria-hidden="true">↻</span><span class="toolbar-action__label">Restart</span>
+            </button>
+            <button class="toolbar-action toolbar-action--pause" id="pause-button" type="button" aria-label="Pause game" aria-pressed="false">
+              <span aria-hidden="true">Ⅱ</span><span class="toolbar-action__label">Pause</span>
+            </button>
+            <button class="sound-toggle sound-toggle--game" id="game-sound-toggle" type="button" aria-pressed="false">
+              <span class="sound-toggle__icon" aria-hidden="true">♫</span>
+              <span>Sound <span class="game-sound-state">off</span></span>
+            </button>
+          </div>
         </header>
+        <section class="game-status" aria-label="Level progress">
+          <div class="game-status__panel game-status__puzzle">
+            <div class="game-status__heading">
+              <span class="game-status__label" id="harmony-count">HARMONY 1 / 1</span>
+              <span class="game-status__step" id="puzzle-step">0 / 3 NOTES</span>
+            </div>
+            <h2 class="game-status__title" id="puzzle-title">C MAJOR</h2>
+            <ol class="puzzle-sequence" id="puzzle-sequence" aria-label="Notes in the current puzzle"></ol>
+            <div class="harmony-progress" id="harmony-progress" role="img" aria-label="Puzzle completion progress"></div>
+          </div>
+          <div class="game-status__panel water-status" id="water-status" hidden>
+            <div class="game-status__heading">
+              <span class="game-status__label" id="water-label">WATERLINE</span>
+              <span class="game-status__step" id="water-reading">0%</span>
+            </div>
+            <div class="water-meter" id="water-meter" role="progressbar" aria-labelledby="water-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="water-meter-fill"></span>
+            </div>
+            <p class="water-status__message" id="water-message">Solve a chord to redirect the water.</p>
+          </div>
+        </section>
         <section class="canvas-wrap" aria-label="Game area">
           <canvas id="game-canvas" tabindex="0" aria-label="Walk and jump through the monsoon terraces, and ring the tuned bells with E or by clicking them">
             Your browser does not support HTML5 Canvas.
@@ -162,6 +191,29 @@
             <span class="level-card__mark" aria-hidden="true">↗</span>
           </button>
         </div>
+      </div>
+    </section>
+
+    <section class="panel-backdrop pause-screen" id="pause-screen" aria-labelledby="pause-title" hidden>
+      <div class="dialog-card dialog-card--pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <p class="eyebrow"><span class="eyebrow__line"></span> A MOMENT OF STILLNESS</p>
+        <h2 id="pause-title">Take a breath.</h2>
+        <p class="dialog-intro" id="pause-level">Your path is waiting.</p>
+        <div class="main-menu pause-actions">
+          <button class="menu-button menu-button--primary" id="resume-button" type="button">
+            <span class="menu-button__icon" aria-hidden="true">▶</span>
+            <span>Resume journey</span>
+          </button>
+          <button class="menu-button" id="pause-restart-button" type="button">
+            <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">↻</span>
+            <span>Restart this level</span>
+          </button>
+          <button class="menu-button" id="pause-levels-button" type="button">
+            <span class="menu-button__icon menu-button__icon--small" aria-hidden="true">⌖</span>
+            <span>Choose another path</span>
+          </button>
+        </div>
+        <p class="pause-shortcut"><kbd>Esc</kbd> or <kbd>P</kbd> to return to the journey</p>
       </div>
     </section>
 
