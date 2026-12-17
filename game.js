@@ -12,6 +12,7 @@ const soundButtons = [
 const TUTORIAL_LEVEL = "THE CARILLON LESSON";
 const MEDIUM_LEVEL = "THE INTERLOCKED CROSSING";
 const FLOOD_LEVEL = "THE FLOODGATE BASIN";
+const HARD_LEVEL = "THE RAINSONG CONFLUENCE";
 const soundState = document.getElementById("sound-state");
 const gameSoundState = document.querySelector(".game-sound-state");
 const soundSwitch = document.querySelector(".sound-switch");
@@ -23,6 +24,7 @@ const LEVEL_SCENES = {
   "THE CARILLON LESSON": { seed: 11, mistOffset: -8 },
   "THE INTERLOCKED CROSSING": { seed: 23, mistOffset: 18 },
   "THE FLOODGATE BASIN": { seed: 37, mistOffset: -16 },
+  "THE RAINSONG CONFLUENCE": { seed: 53, mistOffset: 8 },
   "THE WOODLAND EDGE": { seed: 3, mistOffset: 0 },
   "THE STONE BRIDGE": { seed: 17, mistOffset: 28 },
   "THE LANTERN GROVE": { seed: 31, mistOffset: -22 },
@@ -66,6 +68,34 @@ const floodPuzzles = [
     notes: ["A5", "C6", "E5"],
     chordNotes: ["A5", "C6", "E5"],
   },
+];
+const hardBells = [
+  { x: 92, y: 329, note: "C5", frequency: 523.25, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 140, y: 329, note: "E5", frequency: 659.25, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 188, y: 329, note: "G5", frequency: 783.99, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 236, y: 329, note: "B5", frequency: 987.77, rack: "lower", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 382, y: 329, note: "D5", frequency: 587.33, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 430, y: 329, note: "F#5", frequency: 739.99, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 478, y: 329, note: "A5", frequency: 880, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 526, y: 329, note: "C6", frequency: 1046.5, rack: "middle", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 662, y: 329, note: "D6", frequency: 1174.66, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 710, y: 329, note: "E6", frequency: 1318.51, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 758, y: 329, note: "G6", frequency: 1567.98, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+  { x: 806, y: 329, note: "B6", frequency: 1975.53, rack: "upper", ringTime: 0, resultTime: 0, strikes: 0 },
+];
+const hardPuzzles = [
+  { title: "LOWER RAIN CYCLE", notes: ["C5", "E5", "G5", "B5", "G5", "E5"] },
+  { title: "CROSS-RIDGE ECHO", notes: ["D5", "F#5", "A5", "C6", "B5", "A5", "F#5", "D5"] },
+  {
+    title: "HIGH-WATER CADENCE",
+    notes: ["G6", "E6", "D6", "C6", "B5", "A5", "G5", "E5", "C5"],
+    chordNotes: ["C5", "E5", "G5", "C6"],
+  },
+];
+const hardCarillonRacks = [
+  { id: "lower", label: "LOWER RING", beamX: 60, beamWidth: 208, gearX: 164, gearY: 390 },
+  { id: "middle", label: "MIDDLE RING", beamX: 350, beamWidth: 208, gearX: 454, gearY: 350 },
+  { id: "upper", label: "UPPER RING", beamX: 630, beamWidth: 208, gearX: 734, gearY: 390 },
 ];
 const acousticGates = [
   { x: 306, floorY: 438, openProgress: 0, openTarget: 0, ringGlow: 0, gearAngle: 0 },
@@ -143,6 +173,13 @@ const monsoonDrops = Array.from({ length: 260 }, (_, index) => ({
   speed: 220 + ((index * 29) % 150),
   opacity: 0.18 + ((index * 11) % 20) / 100,
 }));
+const stormDrops = Array.from({ length: 360 }, (_, index) => ({
+  x: (index * 71.9) % VIEW_WIDTH,
+  y: (index * 53.1) % VIEW_HEIGHT,
+  length: 14 + ((index * 13) % 20),
+  speed: 270 + ((index * 31) % 190),
+  opacity: 0.2 + ((index * 9) % 24) / 100,
+}));
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
@@ -153,6 +190,7 @@ function getLevelBells() {
   if (selectedLevel === MEDIUM_LEVEL) {
     return [...bells.slice(0, 3), ...bells.slice(4, 7)];
   }
+  if (selectedLevel === HARD_LEVEL) return hardBells;
   if (selectedLevel === FLOOD_LEVEL) return bells;
   return bells.slice(0, 4);
 }
@@ -161,6 +199,7 @@ function getLevelPuzzles() {
   if (selectedLevel === TUTORIAL_LEVEL) return chordPuzzles.slice(0, 1);
   if (selectedLevel === MEDIUM_LEVEL) return interconnectedPuzzles;
   if (selectedLevel === FLOOD_LEVEL) return floodPuzzles;
+  if (selectedLevel === HARD_LEVEL) return hardPuzzles;
   return chordPuzzles;
 }
 
@@ -170,6 +209,14 @@ function getLevelGates() {
     return [acousticGates[0], acousticGates[2]];
   }
   return acousticGates;
+}
+
+function isWaterChallengeLevel() {
+  return selectedLevel === FLOOD_LEVEL || selectedLevel === HARD_LEVEL;
+}
+
+function getWaterOverflowLevel() {
+  return selectedLevel === HARD_LEVEL ? 390 : FLOOD_OVERFLOW_LEVEL;
 }
 
 function pointerPosition(event) {
@@ -254,11 +301,13 @@ function playBellChord(notes) {
 }
 
 function redirectFloodwater() {
-  if (selectedLevel !== FLOOD_LEVEL) return;
+  if (!isWaterChallengeLevel()) return;
 
   floodState.divertedCount += 1;
   floodState.drainTarget = FLOOD_START_LEVEL;
-  floodState.riseRate = Math.max(0.8, floodState.riseRate - 0.65);
+  const reduction = selectedLevel === HARD_LEVEL ? 1.05 : 0.65;
+  const minimumRiseRate = selectedLevel === HARD_LEVEL ? 1.3 : 0.8;
+  floodState.riseRate = Math.max(minimumRiseRate, floodState.riseRate - reduction);
   if (floodState.divertedCount >= getLevelPuzzles().length) {
     floodState.stabilized = true;
     floodState.riseRate = 0;
@@ -348,7 +397,7 @@ function updateAcousticMechanisms(deltaTime) {
 }
 
 function updateFloodwater(deltaTime) {
-  if (selectedLevel !== FLOOD_LEVEL) return;
+  if (!isWaterChallengeLevel()) return;
 
   if (floodState.drainTarget !== null) {
     if (floodState.waterLevel < floodState.drainTarget) {
@@ -366,7 +415,7 @@ function updateFloodwater(deltaTime) {
 
   const playerHead = player.y - player.height;
   if (
-    floodState.waterLevel <= FLOOD_OVERFLOW_LEVEL ||
+    floodState.waterLevel <= getWaterOverflowLevel() ||
     floodState.waterLevel <= playerHead + 3
   ) {
     failFloodLevel();
@@ -629,8 +678,12 @@ function drawStoneChannels() {
 }
 
 function drawRain(time) {
-  const heavyRain = selectedLevel === FLOOD_LEVEL;
-  const drops = heavyRain ? monsoonDrops : rainDrops;
+  const heavyRain = isWaterChallengeLevel();
+  const drops = selectedLevel === HARD_LEVEL
+    ? stormDrops
+    : selectedLevel === FLOOD_LEVEL
+      ? monsoonDrops
+      : rainDrops;
   context.lineWidth = heavyRain ? 1.4 : 1;
   for (const drop of drops) {
     const y = (drop.y + time * drop.speed) % (VIEW_HEIGHT + drop.length);
@@ -724,7 +777,7 @@ function drawPuzzleProgress() {
   const title = complete
     ? "ALL HARMONIES RESOLVED · FREE PLAY"
     : puzzleStatus === "solved" && puzzleStatusTime > 0
-      ? `${chordPuzzles[activePuzzleIndex - 1].title} COMPLETE`
+      ? `${puzzles[activePuzzleIndex - 1].title} COMPLETE`
       : puzzle.title;
   context.fillText(title, panelX + 11, panelY + 33);
 
@@ -737,8 +790,13 @@ function drawPuzzleProgress() {
 
   const notes = puzzle.notes;
   const chipY = panelY + 67;
+  const chipStart = panelX + 22;
+  const chipSpacing =
+    notes.length > 1
+      ? Math.min(48, (panelWidth - 82) / (notes.length - 1))
+      : 0;
   for (let index = 0; index < notes.length; index += 1) {
-    const chipX = panelX + 27 + index * 48;
+    const chipX = chipStart + index * chipSpacing;
     const isPlayed = index < puzzleStep;
     const isNext = index === puzzleStep;
     const isWrong = puzzleStatus === "incorrect" && puzzleStatusTime > 0 && isNext;
@@ -879,7 +937,7 @@ function drawInterconnectedGuide() {
 }
 
 function drawFloodwater(time) {
-  if (selectedLevel !== FLOOD_LEVEL || floodState.waterLevel >= VIEW_HEIGHT) return;
+  if (!isWaterChallengeLevel() || floodState.waterLevel >= VIEW_HEIGHT) return;
 
   context.beginPath();
   for (let x = 0; x <= VIEW_WIDTH; x += 20) {
@@ -923,7 +981,7 @@ function traceFloodChannel(index) {
 }
 
 function drawFloodChannels(time) {
-  if (selectedLevel !== FLOOD_LEVEL) return;
+  if (!isWaterChallengeLevel()) return;
 
   const gates = getLevelGates();
   for (let index = 0; index < gates.length; index += 1) {
@@ -953,14 +1011,15 @@ function drawFloodChannels(time) {
 }
 
 function drawFloodGuide() {
-  if (selectedLevel !== FLOOD_LEVEL) return;
+  if (!isWaterChallengeLevel()) return;
 
   const x = 650;
   const y = 16;
   const width = 294;
+  const overflowLevel = getWaterOverflowLevel();
   const risk = clamp(
     (FLOOD_START_LEVEL - floodState.waterLevel) /
-      (FLOOD_START_LEVEL - FLOOD_OVERFLOW_LEVEL),
+      (FLOOD_START_LEVEL - overflowLevel),
     0,
     1,
   );
@@ -974,7 +1033,13 @@ function drawFloodGuide() {
   context.textAlign = "left";
   context.font = "600 9px sans-serif";
   context.fillStyle = "#d4bd86";
-  context.fillText("THE FLOODGATE BASIN  ·  HEAVY RAIN", x + 12, y + 16);
+  context.fillText(
+    selectedLevel === HARD_LEVEL
+      ? "RAINSONG CONFLUENCE  ·  STORM TIDE"
+      : "THE FLOODGATE BASIN  ·  HEAVY RAIN",
+    x + 12,
+    y + 16,
+  );
   context.fillStyle = dangerColor;
   context.fillText(`WATERLINE  ·  ${Math.round(risk * 100)}%`, x + 12, y + 34);
 
@@ -994,11 +1059,35 @@ function drawFloodGuide() {
   context.font = "9px sans-serif";
   context.fillText(
     floodState.stabilized
-      ? "Water diverted. The basin is safe."
-      : "Solve each chord to open a drain.",
+      ? selectedLevel === HARD_LEVEL
+        ? "Three rings aligned. The water is safe."
+        : "Water diverted. The basin is safe."
+      : selectedLevel === HARD_LEVEL
+        ? "Open gates to slow the storm surge."
+        : "Solve each chord to open a drain.",
     x + 12,
     y + 91,
   );
+}
+
+function drawHardGuide() {
+  if (selectedLevel !== HARD_LEVEL) return;
+
+  const x = 340;
+  const y = 16;
+  context.fillStyle = "rgba(20, 35, 25, 0.88)";
+  context.fillRect(x, y, 286, 86);
+  context.strokeStyle = "rgba(205, 184, 131, 0.46)";
+  context.lineWidth = 1;
+  context.strokeRect(x + 0.5, y + 0.5, 285, 85);
+  context.textAlign = "left";
+  context.font = "600 9px sans-serif";
+  context.fillStyle = "#d4bd86";
+  context.fillText("THREE CARILLONS  ·  ONE GEAR TRAIN", x + 12, y + 17);
+  context.font = "9px sans-serif";
+  context.fillStyle = "#e7e2d1";
+  context.fillText("Lower → middle → upper rings", x + 12, y + 39);
+  context.fillText("Each solved phrase opens a gate and slows the surge.", x + 12, y + 59);
 }
 
 function drawGear(x, y, radius, rotation, active) {
@@ -1070,14 +1159,24 @@ function drawAcousticMechanisms(time) {
 
   context.lineCap = "round";
   context.lineJoin = "round";
-  for (let index = 0; index < gears.length - 1; index += 1) {
-    drawGearLink(gears[index], gears[index + 1]);
-  }
-  const carillonWheel = { x: 566, y: 373 };
-  const driveGear = gears[Math.floor((gears.length - 1) / 2)];
-  if (driveGear) drawGearLink(driveGear, carillonWheel);
-  if ([MEDIUM_LEVEL, FLOOD_LEVEL].includes(selectedLevel) && gears.length > 1) {
-    drawGearLink(gears[1], { x: 825, y: 412 });
+  if (selectedLevel === HARD_LEVEL) {
+    for (let index = 0; index < gears.length; index += 1) {
+      drawGearLink(hardCarillonRacks[index], gears[index]);
+      if (index < gears.length - 1) {
+        drawGearLink(hardCarillonRacks[index], hardCarillonRacks[index + 1]);
+        drawGearLink(gears[index], gears[index + 1]);
+      }
+    }
+  } else {
+    for (let index = 0; index < gears.length - 1; index += 1) {
+      drawGearLink(gears[index], gears[index + 1]);
+    }
+    const carillonWheel = { x: 566, y: 373 };
+    const driveGear = gears[Math.floor((gears.length - 1) / 2)];
+    if (driveGear) drawGearLink(driveGear, carillonWheel);
+    if ([MEDIUM_LEVEL, FLOOD_LEVEL].includes(selectedLevel) && gears.length > 1) {
+      drawGearLink(gears[1], { x: 825, y: 412 });
+    }
   }
 
   for (let index = 0; index < gates.length; index += 1) {
@@ -1319,7 +1418,103 @@ function drawSecondaryCarillon(time) {
   context.restore();
 }
 
+function drawHardCarillons(time) {
+  const beamY = 279;
+  const reduceMotion = document.documentElement.classList.contains("reduce-motion");
+  const nextNote = hardPuzzles[activePuzzleIndex]?.notes[puzzleStep];
+
+  for (const rack of hardCarillonRacks) {
+    const beamX = rack.beamX;
+    const beamWidth = rack.beamWidth;
+    const floorY = rack.id === "middle" ? 392 : 438;
+    const rackBells = hardBells.filter((bell) => bell.rack === rack.id);
+    const gate = acousticGates[hardCarillonRacks.indexOf(rack)];
+    const active =
+      rackBells.some((bell) => bell.note === nextNote || bell.ringTime > 0) ||
+      gate.openTarget > 0;
+
+    context.fillStyle = "#493f2e";
+    context.fillRect(beamX + 5, beamY + 5, beamWidth, 8);
+    context.fillStyle = "#92754a";
+    context.fillRect(beamX, beamY, beamWidth, 8);
+    context.fillStyle = "#c2a56b";
+    context.fillRect(beamX + 3, beamY + 1, beamWidth - 6, 2);
+
+    for (const postX of [beamX + 7, beamX + beamWidth - 13]) {
+      const height = floorY - beamY - 7;
+      context.fillStyle = "#594832";
+      context.fillRect(postX, beamY + 7, 7, height);
+      context.fillStyle = "#a18858";
+      context.fillRect(postX + 2, beamY + 8, 2, height - 3);
+    }
+
+    context.strokeStyle = "#6e5838";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(beamX + 13, floorY - 20);
+    context.lineTo(beamX + 54, beamY + 12);
+    context.moveTo(beamX + beamWidth - 13, floorY - 20);
+    context.lineTo(beamX + beamWidth - 54, beamY + 12);
+    context.stroke();
+
+    context.fillStyle = "#e0c47e";
+    context.font = "600 8px sans-serif";
+    context.textAlign = "center";
+    context.fillText(rack.label, beamX + beamWidth / 2, beamY - 8);
+    for (const bell of rackBells) {
+      drawCarillonBell(bell, beamY);
+    }
+    drawGear(
+      rack.gearX,
+      rack.gearY,
+      17,
+      active && !reduceMotion ? time * 1.6 : 0,
+      active,
+    );
+  }
+}
+
+function drawCarillonOverlay(beamY) {
+  const nearbyBell = getNearbyBell();
+  const promptBell = hoveredBell || nearbyBell;
+  if (promptBell) {
+    const prompt = hoveredBell
+      ? `CLICK TO RING  ${promptBell.note}`
+      : `E  ·  STRIKE  ${promptBell.note}`;
+    context.font = "600 10px sans-serif";
+    const promptWidth = context.measureText(prompt).width + 20;
+    const promptX = clamp(promptBell.x - promptWidth / 2, 8, VIEW_WIDTH - promptWidth - 8);
+    const promptY = beamY - 28;
+    context.fillStyle = "rgba(20, 35, 25, 0.78)";
+    context.fillRect(promptX, promptY, promptWidth, 19);
+    context.fillStyle = "#e8d39e";
+    context.textAlign = "center";
+    context.fillText(prompt, promptX + promptWidth / 2, promptY + 13);
+  }
+
+  drawPuzzleProgress();
+
+  if (bellFeedbackTime > 0) {
+    const fade = Math.min(1, bellFeedbackTime * 2);
+    context.font = "600 13px sans-serif";
+    const feedbackWidth = Math.max(200, context.measureText(bellFeedback).width + 28);
+    context.globalAlpha = fade;
+    context.fillStyle = "rgba(20, 35, 25, 0.8)";
+    context.fillRect(VIEW_WIDTH / 2 - feedbackWidth / 2, 18, feedbackWidth, 34);
+    context.fillStyle = "#f1dfb3";
+    context.textAlign = "center";
+    context.fillText(bellFeedback, VIEW_WIDTH / 2, 40);
+    context.globalAlpha = 1;
+  }
+}
+
 function drawCarillon(time) {
+  if (selectedLevel === HARD_LEVEL) {
+    drawHardCarillons(time);
+    drawCarillonOverlay(279);
+    return;
+  }
+
   const beamX = 359;
   const beamY = 279;
   const beamWidth = 202;
@@ -1396,37 +1591,7 @@ function drawCarillon(time) {
     drawCarillonBell(bell, beamY);
   }
 
-  const nearbyBell = getNearbyBell();
-  const promptBell = hoveredBell || nearbyBell;
-  if (promptBell) {
-    const prompt = hoveredBell
-      ? `CLICK TO RING  ${promptBell.note}`
-      : `E  ·  STRIKE  ${promptBell.note}`;
-    context.font = "600 10px sans-serif";
-    const promptWidth = context.measureText(prompt).width + 20;
-    const promptX = clamp(promptBell.x - promptWidth / 2, 8, VIEW_WIDTH - promptWidth - 8);
-    const promptY = beamY - 28;
-    context.fillStyle = "rgba(20, 35, 25, 0.78)";
-    context.fillRect(promptX, promptY, promptWidth, 19);
-    context.fillStyle = "#e8d39e";
-    context.textAlign = "center";
-    context.fillText(prompt, promptX + promptWidth / 2, promptY + 13);
-  }
-
-  drawPuzzleProgress();
-
-  if (bellFeedbackTime > 0) {
-    const fade = Math.min(1, bellFeedbackTime * 2);
-    context.font = "600 13px sans-serif";
-    const feedbackWidth = Math.max(200, context.measureText(bellFeedback).width + 28);
-    context.globalAlpha = fade;
-    context.fillStyle = "rgba(20, 35, 25, 0.8)";
-    context.fillRect(VIEW_WIDTH / 2 - feedbackWidth / 2, 18, feedbackWidth, 34);
-    context.fillStyle = "#f1dfb3";
-    context.textAlign = "center";
-    context.fillText(bellFeedback, VIEW_WIDTH / 2, 40);
-    context.globalAlpha = 1;
-  }
+  drawCarillonOverlay(beamY);
 }
 
 function drawEnvironment(time) {
